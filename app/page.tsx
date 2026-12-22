@@ -2,22 +2,21 @@ import Link from "next/link";
 import { HeroVideo } from "@/components/hero-video";
 import { Site } from "@/components/site";
 import { DateTile } from "@/components/ui";
+import type { Programme, SiteLink, Stats } from "@/lib/types";
 import { MONTHS, birthday, today, when } from "@/lib/format";
 import { getMe } from "@/lib/session";
-import { db, must } from "@/lib/supabase";
+import { rows } from "@/lib/db";
 
 const TONES = ["indigo", "blue", "night"];
 
 export default async function Home() {
-  const supabase = await db();
-  const [me, statsRow, birthdays, coming, links] = await Promise.all([
+  const [me, [{ stats }], birthdays, coming, links] = await Promise.all([
     getMe(),
-    supabase.rpc("public_stats").then(must),
-    supabase.rpc("birthdays_this_month").then(must),
-    supabase.from("programmes").select("*").eq("published", true).neq("kind", "church").gte("held_on", today()).order("held_on").limit(3).then(must),
-    supabase.from("site_links").select("name, url").then(must),
+    rows<{ stats: Stats }>`select public_stats() as stats`,
+    rows<{ first_name: string; birth_day: number; birth_month: number }>`select * from birthdays_this_month()`,
+    rows<Programme>`select * from programmes where published and kind <> 'church' and held_on >= ${today()} order by held_on limit 3`,
+    rows<SiteLink>`select name, url from site_links`,
   ]);
-  const stats = statsRow as { members: number; joined_this_year: number; programmes_this_year: number; last_attendance: number };
   const next = coming[0];
   const link = (n: string) => links.find((l) => l.name === n)?.url;
   return (

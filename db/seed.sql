@@ -1,5 +1,5 @@
 -- SAMPLE DATA for local development only. Every name and number is made up.
--- `supabase db push` does not run this file, so it never reaches the live site.
+-- Only `npm run db:reset` runs this, and it refuses any database that is not local.
 -- Every account here uses the password: sample-password
 
 do $$
@@ -15,16 +15,9 @@ begin
     ('member@example.com',  'Abena', 'Sarpong', 'member',      28, 12, 'Asbury')
   ) as v(email, first, last, role, d, m, team)
   loop
-    uid := gen_random_uuid();
-    insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, recovery_token, email_change, email_change_token_new)
-    values ('00000000-0000-0000-0000-000000000000', uid, 'authenticated', 'authenticated', p.email,
-      extensions.crypt('sample-password', extensions.gen_salt('bf')), now(),
-      '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '');
-    insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
-    values (gen_random_uuid(), uid, uid::text, 'email',
-      jsonb_build_object('sub', uid::text, 'email', p.email), now(), now(), now());
+    insert into public.auth_users (name, email, "emailVerified") values (p.first, p.email, true) returning id into uid;
+    insert into public.auth_accounts ("accountId", "providerId", "userId", password)
+    values (uid::text, 'credential', uid, current_setting('seed.password_hash'));
     insert into public.members (user_id, first_name, last_name, phone, birth_day, birth_month, team,
       status, adult_confirmed, feature_birthday, joined_on)
     values (uid, p.first, p.last, '024 555 01' || lpad(p.d::text, 2, '0'), p.d, p.m, p.team,
@@ -32,7 +25,7 @@ begin
     insert into public.user_roles values (uid, p.role::public.app_role);
   end loop;
   insert into public.user_permissions (user_id, permission)
-    select id, 'fellowship_finances' from auth.users where email = 'finance@example.com';
+    select id, 'fellowship_finances' from public.auth_users where email = 'finance@example.com';
 end $$;
 
 -- Imported from the old records: no login yet.
@@ -68,7 +61,7 @@ from (values ('2026-11-30', 'Balance from the old records', 'income', 215000, nu
   ('2026-12-13', 'Printing', 'expense', 8500, null),
   ('2026-12-13', 'Offering', 'income', 41000, null),
   ('2026-12-18', 'Outreach transport', 'expense', 24000, null)) as v(d, what, kind, amt, who)
-join auth.users u on u.email = 'finance@example.com'
+join public.auth_users u on u.email = 'finance@example.com'
 left join public.members m on m.first_name = v.who;
 
 insert into public.site_links values

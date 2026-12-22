@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { signIn, signInWithGoogle } from "@/app/actions";
+import { googleSignIn } from "@/lib/auth";
 import { Site } from "@/components/site";
 import { Field, Notice, type Search } from "@/components/ui";
 
@@ -11,7 +12,7 @@ export default function SignIn({ searchParams }: { searchParams: Search }) {
       <section className="section wrap stack">
         <h1>Welcome back</h1>
         <Notice search={searchParams} />
-        {process.env.NEXT_PUBLIC_GOOGLE_SIGN_IN === "on" && <form action={signInWithGoogle}><button className="btn btn-line">Continue with Google</button></form>}
+        {googleSignIn && <form action={signInWithGoogle}><button className="btn btn-line">Continue with Google</button></form>}
         <form action={signIn} className="form">
           <Field label="Email"><input name="email" type="email" required autoComplete="email" /></Field>
           <Field label="Password"><input name="password" type="password" required autoComplete="current-password" /></Field>

@@ -38,3 +38,5 @@ export function daysUntil(day: number, month: number, from = today()) {
   const next = [y, y + 1].map((yr) => Date.UTC(yr, month - 1, day)).find((t) => t >= start)!;
   return Math.round((next - start) / 86_400_000);
 }
+
+export const isId = (v: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);

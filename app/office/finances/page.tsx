@@ -3,7 +3,8 @@ import { Office } from "@/components/office";
 import { Empty, Field, Hidden, one, type Search } from "@/components/ui";
 import { MONTHS, cedis, longDate, today } from "@/lib/format";
 import { requireExecutive } from "@/lib/session";
-import { db, must } from "@/lib/supabase";
+import type { Entry, Member } from "@/lib/types";
+import { rows } from "@/lib/db";
 
 export const metadata = { title: "Finances" };
 
@@ -21,18 +22,17 @@ export default async function Finances({ searchParams }: { searchParams: Search 
   const [y, m] = month.split("-").map(Number);
   const start = `${month}-01`;
   const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
-  const supabase = await db();
-  const [sums, entries, people, paid, rate] = await Promise.all([
-    supabase.rpc("finance_month", { month_start: start }).then(must),
-    supabase.from("finance_entries").select("*").gte("entry_date", start).lte("entry_date", end).order("entry_date").order("recorded_at").then(must),
-    supabase.from("members").select("id, user_id, first_name, last_name, status").in("status", ["active", "away"]).order("first_name").order("last_name").then(must),
-    supabase.rpc("dues_paid", { for_year: y }).then(must),
-    supabase.from("dues_rates").select("amount_pesewas").eq("year", y).maybeSingle(),
+  const [[sums], entries, people, paid, [rate]] = await Promise.all([
+    rows<{ opening: number; money_in: number; money_out: number }>`select * from finance_month(${start})`,
+    rows<Entry>`select * from finance_entries where entry_date between ${start} and ${end} order by entry_date, recorded_at`,
+    rows<Member>`select * from members where status in ('active', 'away') order by first_name, last_name`,
+    rows<{ member_id: string; paid_pesewas: number }>`select * from dues_paid(${y})`,
+    rows<{ amount_pesewas: number }>`select amount_pesewas from dues_rates where year = ${y}`,
   ]);
-  const { opening, money_in, money_out } = sums[0];
+  const { opening, money_in, money_out } = sums;
   const name = new Map(people.map((p) => [p.user_id, `${p.first_name} ${p.last_name}`]));
   const paidBy = new Map(paid.map((p) => [p.member_id, p.paid_pesewas]));
-  const due = rate.data?.amount_pesewas;
+  const due = rate?.amount_pesewas;
   const balances = entries.reduce<number[]>((acc, e) => [...acc, (acc.at(-1) ?? opening) + (e.voided_at ? 0 : e.kind === "income" ? e.amount_pesewas : -e.amount_pesewas)], []);
   return (
     <Office title="Fellowship finances" intro={`${MONTHS[m - 1]} ${y}`} current="/office/finances" search={searchParams}

@@ -1,36 +1,32 @@
 import "server-only";
-import { cache } from "react";
 import { redirect } from "next/navigation";
-import type { Database } from "./database.types";
-import { db } from "./supabase";
+import { cache } from "react";
+import { getLogin } from "./auth";
+import { rows } from "./db";
+import type { Member, Permission, Role } from "./types";
 
-export type Role = Database["public"]["Enums"]["app_role"];
-export type Permission = Database["public"]["Enums"]["permission"];
+export type { Permission, Role };
 
 export const getMe = cache(async () => {
-  const supabase = await db();
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) return null;
-  const userId = data.claims.sub;
-  const [member, role, permissions] = await Promise.all([
-    supabase.from("members").select("*").eq("user_id", userId).maybeSingle(),
-    supabase.rpc("my_role"),
-    supabase.from("user_permissions").select("permission").eq("user_id", userId),
+  const login = await getLogin();
+  if (!login) return null;
+  const [[member], [access]] = await Promise.all([
+    rows<Member>`select * from members where user_id = ${login.userId}`,
+    rows<{ role: Role | null; permissions: Permission[] }>`
+      select my_role() as role, array(select permission::text from user_permissions where user_id = ${login.userId}) as permissions`,
   ]);
-  if (member.error || role.error || permissions.error) throw new Error("Could not load your account");
-  const r = role.data as Role | null;
+  const r = access.role;
   const superAdmin = r === "super_admin";
   const executive = superAdmin || r === "admin" || r === "executive";
   return {
-    userId,
-    email: String(data.claims.email ?? ""),
-    member: member.data,
+    ...login,
+    member: member ?? null,
     role: r,
     approved: r !== null,
     executive,
     admin: superAdmin || r === "admin",
     superAdmin,
-    can: (p: Permission) => executive && (superAdmin || permissions.data.some((x) => x.permission === p)),
+    can: (p: Permission) => executive && (superAdmin || access.permissions.includes(p)),
   };
 });
 

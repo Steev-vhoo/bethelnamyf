@@ -4,7 +4,8 @@ import { Office } from "@/components/office";
 import { Check, Empty, Field, Hidden, PersonFields, one, type Search } from "@/components/ui";
 import { birthday, longDate } from "@/lib/format";
 import { requireExecutive } from "@/lib/session";
-import { db, must } from "@/lib/supabase";
+import type { Member } from "@/lib/types";
+import { rows } from "@/lib/db";
 
 export const metadata = { title: "Members" };
 const TABS = [["", "All"], ["active", "Active"], ["away", "Away"], ["waiting", "Waiting"], ["declined", "Declined"]];
@@ -14,7 +15,7 @@ export default async function Members({ searchParams }: { searchParams: Search }
   const s = await searchParams;
   const q = one(s.q).trim().toLowerCase();
   const status = one(s.status);
-  const all = await (await db()).from("members").select("*").order("first_name").order("last_name").then(must);
+  const all = await rows<Member>`select * from members order by first_name, last_name`;
   const waiting = all.filter((m) => m.status === "waiting" && m.user_id);
   const unlinked = all.filter((m) => !m.user_id && (m.status === "active" || m.status === "away"));
   const list = all.filter((m) => (status ? m.status === status : m.status !== "declined")

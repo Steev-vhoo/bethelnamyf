@@ -1,193 +1,219 @@
-// Signs in as each kind of person and checks what the database lets them do.
+// Acts as each kind of person and checks what the database lets them do.
 // These go straight to the database, so they hold whatever the website does.
 // Run `npm run db:reset` first: the tests change the sample data.
-import { test, before } from "node:test";
+import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { createClient } from "@supabase/supabase-js";
+import pg from "pg";
+import { runAs } from "../lib/run-as.ts";
 
-const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-if (!/localhost|127\.0\.0\.1/.test(URL ?? "")) {
+const url = process.env.DATABASE_URL ?? "";
+if (!url || !["localhost", "127.0.0.1"].includes(new URL(url).hostname)) {
   throw new Error("These tests change data, so they only run against a local database.");
 }
-const fresh = () => createClient(URL, KEY, { auth: { persistSession: false } });
-const as = {};
-const ids = {};
-
-async function signIn(name) {
-  const c = fresh();
-  const { data, error } = await c.auth.signInWithPassword({ email: `${name}@example.com`, password: "sample-password" });
-  assert.ifError(error);
-  as[name] = c;
-  ids[name] = data.user.id;
-}
-const rows = async (q) => { const { data, error } = await q; assert.ifError(error); return data; };
-const refused = async (q, what) => {
-  const { data, error } = await q;
-  assert.ok(error || (Array.isArray(data) && data.length === 0), `${what} should be refused`);
+// One connection, so anything left over from the last person would show up.
+const pool = new pg.Pool({ connectionString: url, max: 1 });
+const ids = { visitor: null };
+const as = (name, sql, ...values) => runAs(pool, ids[name], sql, values);
+const refused = async (work, what) => {
+  let got;
+  try { got = await work; } catch (e) {
+    // Only a real refusal counts, not a typing mistake in the test.
+    assert.ok(["42501", "23514", "23505", "P0002"].includes(e.code), `${what}: ${e.code} ${e.message}`);
+    return;
+  }
+  assert.equal(got.length, 0, `${what} should be refused`);
 };
 
 before(async () => {
-  as.visitor = fresh();
-  for (const n of ["super", "super2", "admin", "finance", "exec", "member"]) await signIn(n);
+  for (const { id, email } of (await pool.query("select id, email from auth_users")).rows) ids[email.split("@")[0]] = id;
 });
+after(() => pool.end());
 
 test("visitors see published programmes and totals, and nothing private", async () => {
-  const p = await rows(as.visitor.from("programmes").select("title"));
+  const p = await as("visitor", "select title from programmes");
   assert.ok(p.length >= 4 && !p.some((x) => x.title.includes("planning")));
   for (const t of ["members", "user_roles", "user_permissions", "programme_parts", "rsvps", "attendance", "finance_entries", "dues_rates", "audit_log"])
-    await refused(as.visitor.from(t).select("*"), `visitor reading ${t}`);
-  const links = await rows(as.visitor.from("site_links").select("name"));
-  assert.deepEqual(links.map((l) => l.name).sort(), ["facebook", "tiktok"]);
-  const stats = await rows(as.visitor.rpc("public_stats"));
+    await refused(as("visitor", `select * from ${t}`), `visitor reading ${t}`);
+  assert.deepEqual((await as("visitor", "select name from site_links order by name")).map((l) => l.name), ["facebook", "tiktok"]);
+  const [{ stats }] = await as("visitor", "select public_stats() as stats");
   assert.equal(stats.members, 8);
-  for (const b of await rows(as.visitor.rpc("birthdays_this_month")))
+  for (const b of await as("visitor", "select * from birthdays_this_month()"))
     assert.deepEqual(Object.keys(b).sort(), ["birth_day", "birth_month", "first_name"]);
-  await refused(as.visitor.rpc("my_dues", { for_year: 2026 }), "visitor reading dues");
+  await refused(as("visitor", "select * from my_dues(2026)"), "visitor reading dues");
+});
+
+test("nobody can reach the sign-in tables through the website, not even a super admin", async () => {
+  for (const who of ["visitor", "member", "super"]) {
+    for (const t of ["auth_users", "auth_sessions", "auth_accounts", "auth_codes", "auth_attempts", "migrations"])
+      await refused(as(who, `select * from ${t}`), `${who} reading ${t}`);
+    await refused(as(who, "select claim_first_super_admin($1)", ids.member), `${who} claiming super admin`);
+    await refused(as(who, "select within_limit('x', 1, 1)"), `${who} using the limits`);
+  }
+});
+
+test("each request starts clean on a shared connection", async () => {
+  assert.equal((await as("super", "select current_user_id() as u"))[0].u, ids.super);
+  assert.equal((await as("visitor", "select current_user_id() as u"))[0].u, null);
+  await assert.rejects(as("super", "select 1 / 0"));
+  const [now] = await as("member", "select current_user as r, my_role() as role");
+  assert.deepEqual(now, { r: "myf_signed_in", role: "member" });
+  assert.equal((await pool.query("select current_user as r, current_setting('app.user_id', true) as u")).rows[0].u || null, null);
+  await assert.rejects(as("member", "select 1; reset role"), "only one statement at a time");
+  await assert.rejects(runAs(pool, "x'; reset role; --", "select 1"), /Bad user id/);
 });
 
 test("birthdays need consent", async () => {
-  await rows(as.member.from("members").update({ feature_birthday: false }).eq("user_id", ids.member).select());
-  let b = await rows(as.visitor.rpc("birthdays_this_month"));
-  assert.ok(!b.some((x) => x.first_name === "Abena"));
-  await rows(as.member.from("members").update({ feature_birthday: true }).eq("user_id", ids.member).select());
+  const set = (v) => as("member", "update members set feature_birthday = $1 where user_id = $2 returning id", v, ids.member);
+  const shown = async () => (await as("visitor", "select * from birthdays_this_month()")).some((x) => x.first_name === "Abena");
+  assert.equal((await set(false)).length, 1);
+  assert.equal(await shown(), false);
+  await set(true);
+  assert.equal(await shown(), true);
 });
 
 test("a member sees only their own record, parts and dues", async () => {
-  assert.equal((await rows(as.member.from("members").select("*"))).length, 1);
-  assert.equal((await rows(as.member.from("programme_parts").select("*"))).length, 1);
-  const money = await rows(as.member.from("finance_entries").select("*"));
-  assert.equal(money.length, 1);
-  const [dues] = await rows(as.member.rpc("my_dues", { for_year: 2026 }));
-  assert.deepEqual(dues, { due_pesewas: 12000, paid_pesewas: 10000 });
-  assert.equal((await rows(as.member.from("site_links").select("name"))).length, 3);
+  assert.equal((await as("member", "select * from members")).length, 1);
+  assert.equal((await as("member", "select * from programme_parts")).length, 1);
+  assert.equal((await as("member", "select * from finance_entries")).length, 1);
+  assert.deepEqual(await as("member", "select * from my_dues(2026)"), [{ due_pesewas: 12000, paid_pesewas: 10000 }]);
+  assert.equal((await as("member", "select name from site_links")).length, 3);
 });
 
 test("a member cannot promote themselves or change others", async () => {
-  await refused(as.member.from("user_roles").update({ role: "super_admin" }).eq("user_id", ids.member).select(), "self promotion");
-  await refused(as.member.from("user_permissions").insert({ user_id: ids.member, permission: "fellowship_finances" }).select(), "self permission");
-  await refused(as.member.from("members").update({ status: "away" }).eq("user_id", ids.member).select(), "own status");
-  await refused(as.member.from("members").update({ team: "Other" }).eq("user_id", ids.member).select(), "own team");
-  await refused(as.member.from("members").update({ phone: "0000000" }).eq("user_id", ids.exec).select(), "someone else's phone");
-  await refused(as.member.from("programmes").insert({ title: "x", held_on: "2027-01-01" }).select(), "adding a programme");
+  await refused(as("member", "update user_roles set role = 'super_admin' where user_id = $1 returning *", ids.member), "self promotion");
+  await refused(as("member", "insert into user_permissions (user_id, permission) values ($1, 'fellowship_finances') returning *", ids.member), "self permission");
+  await refused(as("member", "update members set status = 'away' where user_id = $1 returning *", ids.member), "own status");
+  await refused(as("member", "update members set team = 'Other' where user_id = $1 returning *", ids.member), "own team");
+  await refused(as("member", "update members set phone = '0000000' where user_id = $1 returning *", ids.exec), "someone else's phone");
+  await refused(as("member", "insert into programmes (title, held_on) values ('x', '2027-01-01') returning *"), "adding a programme");
 });
 
 test("a member replies to their own part only", async () => {
-  const [part] = await rows(as.member.from("programme_parts").select("*"));
-  assert.ifError((await as.member.rpc("reply_to_part", { part_id: part.id, accept: true })).error);
-  const other = (await rows(as.exec.from("programme_parts").select("*"))).find((p) => p.id !== part.id);
-  await refused(as.member.rpc("reply_to_part", { part_id: other.id, accept: false }), "another person's part");
-  await refused(as.member.from("programme_parts").update({ title: "x" }).eq("id", part.id).select(), "renaming a part");
+  const [part] = await as("member", "select * from programme_parts");
+  await as("member", "select reply_to_part($1, true)", part.id);
+  const [other] = await as("exec", "select id from programme_parts where id <> $1", part.id);
+  await refused(as("member", "select reply_to_part($1, false)", other.id), "another person's part");
+  await refused(as("member", "update programme_parts set title = 'x' where id = $1 returning *", part.id), "renaming a part");
 });
 
 test("a member says they are coming for themselves only", async () => {
-  const [p] = await rows(as.member.from("programmes").select("id").eq("title", "Soul Food 1"));
-  const me = await rows(as.member.rpc("my_member_id"));
-  await rows(as.member.from("rsvps").insert({ programme_id: p.id, member_id: me }).select());
-  const other = (await rows(as.exec.from("members").select("id"))).find((m) => m.id !== me);
-  await refused(as.member.from("rsvps").insert({ programme_id: p.id, member_id: other.id }).select(), "replying for someone else");
+  const [p] = await as("member", "select id from programmes where title = 'Soul Food 1'");
+  const [{ me }] = await as("member", "select my_member_id() as me");
+  const reply = "insert into rsvps (programme_id, member_id) values ($1, $2) returning *";
+  assert.equal((await as("member", reply, p.id, me)).length, 1);
+  const [other] = await as("exec", "select id from members where id <> $1", me);
+  await refused(as("member", reply, p.id, other.id), "replying for someone else");
 });
 
+const pay = "insert into finance_entries (entry_date, description, kind, amount_pesewas, recorded_by) values ('2026-12-20', 'Test', 'expense', 500, $1) returning *";
+
 test("being an executive does not open the finances", async () => {
-  assert.ok((await rows(as.exec.from("members").select("id"))).length >= 8);
+  assert.ok((await as("exec", "select id from members")).length >= 8);
   for (const n of ["exec", "admin"]) {
-    await refused(as[n].from("finance_entries").select("*"), `${n} reading finances`);
-    await refused(as[n].from("finance_entries").insert({ entry_date: "2026-12-20", description: "x", kind: "income", amount_pesewas: 1 }).select(), `${n} adding money`);
-    await refused(as[n].from("audit_log").select("*"), `${n} reading the log`);
+    await refused(as(n, "select * from finance_entries"), `${n} reading finances`);
+    await refused(as(n, pay, ids[n]), `${n} adding money`);
+    await refused(as(n, "select * from audit_log"), `${n} reading the log`);
   }
 });
 
 test("finance totals are right, and only for finance officers", async () => {
-  const [m] = await rows(as.finance.rpc("finance_month", { month_start: "2026-12-01" }));
-  assert.deepEqual(m, { opening: 215000, money_in: 51000, money_out: 32500 });
-  assert.equal((await rows(as.finance.rpc("dues_paid", { for_year: 2026 }))).length, 1);
-  assert.equal((await rows(as.exec.rpc("dues_paid", { for_year: 2026 }))).length, 0);
-  assert.deepEqual(await rows(as.exec.rpc("finance_month", { month_start: "2026-12-01" })), [{ opening: 0, money_in: 0, money_out: 0 }]);
+  const month = "select * from finance_month('2026-12-01')";
+  assert.deepEqual(await as("finance", month), [{ opening: 215000, money_in: 51000, money_out: 32500 }]);
+  assert.deepEqual(await as("exec", month), [{ opening: 0, money_in: 0, money_out: 0 }]);
+  assert.equal((await as("finance", "select * from dues_paid(2026)")).length, 1);
+  assert.equal((await as("exec", "select * from dues_paid(2026)")).length, 0);
 });
 
 test("finance entries can be voided, never edited, deleted or disguised", async () => {
-  const f = as.finance.from.bind(as.finance);
-  const [e] = await rows(f("finance_entries").insert({ entry_date: "2026-12-20", description: "Test", kind: "expense", amount_pesewas: 500, recorded_by: ids.super }).select());
+  const [e] = await as("finance", pay, ids.super);
   assert.equal(e.recorded_by, ids.finance, "recorded under the real person's name");
-  await refused(f("finance_entries").update({ amount_pesewas: 1 }).eq("id", e.id).select(), "editing an amount");
-  await refused(f("finance_entries").delete().eq("id", e.id).select(), "deleting");
-  await refused(f("finance_entries").update({ void_reason: " " }).eq("id", e.id).select(), "voiding with no reason");
-  const [v] = await rows(f("finance_entries").update({ void_reason: "Entered twice" }).eq("id", e.id).select());
+  const undo = "update finance_entries set void_reason = $2 where id = $1 returning *";
+  await refused(as("finance", "update finance_entries set amount_pesewas = 1 where id = $1 returning *", e.id), "editing an amount");
+  await refused(as("finance", "delete from finance_entries where id = $1 returning *", e.id), "deleting");
+  await refused(as("finance", undo, e.id, " "), "voiding with no reason");
+  const [v] = await as("finance", undo, e.id, "Entered twice");
   assert.ok(v.voided_at);
   assert.equal(v.voided_by, ids.finance);
-  await refused(f("finance_entries").update({ void_reason: "again" }).eq("id", e.id).select(), "voiding twice");
+  await refused(as("finance", undo, e.id, "again"), "voiding twice");
 });
 
+const setRole = (by, who, role) => as(by, "update user_roles set role = $2 where user_id = $1 returning *", ids[who], role);
+
 test("admins give member and executive roles, only super admins go further", async () => {
-  await rows(as.admin.from("user_roles").update({ role: "executive" }).eq("user_id", ids.member).select());
-  await rows(as.admin.from("user_roles").update({ role: "member" }).eq("user_id", ids.member).select());
-  await refused(as.admin.from("user_roles").update({ role: "admin" }).eq("user_id", ids.member).select(), "admin appointing an admin");
-  await refused(as.admin.from("user_roles").update({ role: "super_admin" }).eq("user_id", ids.admin).select(), "admin promoting themselves");
-  await refused(as.admin.from("user_roles").update({ role: "member" }).eq("user_id", ids.super).select(), "admin demoting a super admin");
-  await refused(as.admin.from("user_roles").delete().eq("user_id", ids.super).select(), "admin removing a super admin");
-  await refused(as.admin.from("members").update({ status: "declined" }).eq("user_id", ids.super).select(), "admin locking out a super admin");
-  await refused(as.admin.from("user_permissions").insert({ user_id: ids.admin, permission: "fellowship_finances" }).select(), "admin granting finance access");
-  await refused(as.exec.from("user_roles").update({ role: "member" }).eq("user_id", ids.member).select(), "executive changing roles");
+  assert.equal((await setRole("admin", "member", "executive")).length, 1);
+  assert.equal((await setRole("admin", "member", "member")).length, 1);
+  await refused(setRole("admin", "member", "admin"), "admin appointing an admin");
+  await refused(setRole("admin", "admin", "super_admin"), "admin promoting themselves");
+  await refused(setRole("admin", "super", "member"), "admin demoting a super admin");
+  await refused(as("admin", "delete from user_roles where user_id = $1 returning *", ids.super), "admin removing a super admin");
+  await refused(as("admin", "update members set status = 'declined' where user_id = $1 returning *", ids.super), "admin locking out a super admin");
+  await refused(as("admin", "insert into user_permissions (user_id, permission) values ($1, 'fellowship_finances') returning *", ids.admin), "admin granting finance access");
+  await refused(setRole("exec", "member", "member"), "executive changing roles");
 });
 
 test("finance access can be taken away, and ends with the executive role", async () => {
-  const count = async () => (await as.finance.from("finance_entries").select("id")).data?.length ?? 0;
+  const count = async () => (await as("finance", "select id from finance_entries")).length;
   assert.ok((await count()) > 0);
-  await rows(as.super.from("user_roles").update({ role: "member" }).eq("user_id", ids.finance).select());
+  await setRole("super", "finance", "member");
   assert.equal(await count(), 0);
-  await rows(as.super.from("user_roles").update({ role: "executive" }).eq("user_id", ids.finance).select());
+  await setRole("super", "finance", "executive");
   assert.ok((await count()) > 0);
 });
 
 test("the last super admin cannot be removed", async () => {
-  await rows(as.super.from("user_roles").update({ role: "admin" }).eq("user_id", ids.super2).select());
-  await refused(as.super.from("user_roles").update({ role: "member" }).eq("user_id", ids.super).select(), "removing the last super admin");
-  await refused(as.super.from("members").update({ status: "declined" }).eq("user_id", ids.super).select(), "declining the last super admin");
-  await rows(as.super.from("user_roles").update({ role: "super_admin" }).eq("user_id", ids.super2).select());
+  await setRole("super", "super2", "admin");
+  await refused(setRole("super", "super", "member"), "removing the last super admin");
+  await refused(as("super", "update members set status = 'declined' where user_id = $1 returning *", ids.super), "declining the last super admin");
+  assert.equal((await setRole("super", "super2", "super_admin")).length, 1);
 });
 
-// Signs up a new person through the real login service and its test mailbox.
-async function newPerson(email) {
-  const c = fresh();
-  assert.ifError((await c.auth.signUp({ email, password: "sample-password" })).error);
-  const box = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
-  let code;
-  for (let i = 0; i < 20 && !code; i++) {
-    const { messages } = await (await fetch(`${box}/api/v1/search?query=to:${email}`)).json();
-    if (messages?.length) {
-      const m = await (await fetch(`${box}/api/v1/message/${messages[0].ID}`)).json();
-      code = m.Text.match(/\b\d{6}\b/)?.[0];
-    }
-    if (!code) await new Promise((r) => setTimeout(r, 250));
-  }
-  assert.ifError((await c.auth.verifyOtp({ email, token: code, type: "email" })).error);
-  return c;
+const ask = (who, o = {}) => {
+  const f = { day: 11, month: 5, adult: true, ...o };
+  return as(who, "select request_to_join('Esi', 'Boateng', '024 555 0199', $1, $2, $3, false)", f.day, f.month, f.adult);
+};
+async function newLogin(name) {
+  const { rows } = await pool.query(`insert into auth_users (name, email, "emailVerified") values ('', $1, true) returning id`, [`${name}${Date.now()}@example.com`]);
+  ids[name] = rows[0].id;
 }
-const form = { first_name: "Esi", last_name: "Boateng", phone: "024 555 0199", birth_day: 11, birth_month: 5, over_18: true, feature_birthday: false };
 
 test("joining: 18 and over, waits for an admin, and keeps imported history", async () => {
-  const c = await newPerson(`joiner${Date.now()}@example.com`);
-  await refused(c.rpc("request_to_join", { ...form, over_18: false }), "someone under 18");
-  await refused(c.rpc("request_to_join", { ...form, birth_day: 31, birth_month: 4 }), "31 April");
-  assert.ifError((await c.rpc("request_to_join", form)).error);
-  await refused(c.rpc("request_to_join", form), "asking twice");
+  await newLogin("joiner");
+  await refused(ask("joiner", { adult: false }), "someone under 18");
+  await refused(ask("joiner", { day: 31, month: 4 }), "31 April");
+  await ask("joiner");
+  await refused(ask("joiner"), "asking twice");
+  assert.equal((await as("joiner", "select name from site_links")).length, 2, "no WhatsApp link while waiting");
+  await refused(as("joiner", "update members set status = 'active' returning *"), "approving yourself");
+  const [req] = await as("joiner", "select * from members");
+  const approve = (who, existing) => as(who, "select approve_member($1, $2)", req.id, existing);
+  await refused(approve("joiner", null), "approving yourself through the function");
+  await refused(approve("exec", null), "an executive approving");
 
-  assert.equal((await rows(c.from("site_links").select("name"))).length, 2, "no WhatsApp link while waiting");
-  await refused(c.from("members").update({ status: "active" }).neq("first_name", "").select(), "approving yourself");
-  const [req] = await rows(c.from("members").select("*"));
-  await refused(c.rpc("approve_member", { request_id: req.id }), "approving yourself through the function");
-  await refused(as.exec.rpc("approve_member", { request_id: req.id }), "an executive approving");
-
-  const old = (await rows(as.admin.from("members").select("*").eq("last_name", "Boateng").is("user_id", null)))[0];
-  assert.ifError((await as.admin.rpc("approve_member", { request_id: req.id, existing_id: old.id })).error);
-  const [now] = await rows(c.from("members").select("*"));
+  const [old] = await as("admin", "select * from members where last_name = 'Boateng' and user_id is null");
+  await approve("admin", old.id);
+  const [now] = await as("joiner", "select * from members");
   assert.equal(now.id, old.id);
   assert.equal(now.joined_on, "2024-03-10");
-  assert.equal(now.phone, form.phone);
-  assert.equal((await rows(c.from("site_links").select("name"))).length, 3);
+  assert.equal(now.phone, "024 555 0199");
+  assert.equal((await as("joiner", "select name from site_links")).length, 3);
+});
+
+test("the first super admin can be claimed only while there is none", async () => {
+  await newLogin("founder");
+  await ask("founder");
+  const claim = async () => (await pool.query("select claim_first_super_admin($1) as ok", [ids.founder])).rows[0].ok;
+  assert.equal(await claim(), false, "there already is one");
+  // Pretend the fellowship is brand new, then put everything back.
+  await pool.query("begin; alter table user_roles disable trigger user; delete from user_roles");
+  try {
+    assert.equal(await claim(), true);
+    const { rows } = await pool.query("select role from user_roles where user_id = $1", [ids.founder]);
+    assert.equal(rows[0].role, "super_admin");
+    assert.equal(await claim(), false, "only once");
+  } finally { await pool.query("rollback"); }
 });
 
 test("changes are logged with the person who made them", async () => {
-  const log = await rows(as.super.from("audit_log").select("*").eq("actor", ids.finance).eq("table_name", "finance_entries"));
+  const log = await as("super", "select * from audit_log where actor = $1 and table_name = 'finance_entries'", ids.finance);
   assert.ok(log.length >= 2);
 });

@@ -7,6 +7,25 @@
 --   * Finance entries are voided, never edited or deleted.
 --   * Every change to people, access, programmes or money is logged.
 
+-- Who the website is acting for. Every query first switches, for that one
+-- transaction, to one of these two roles, which can do only what is granted
+-- below. See lib/run-as.ts.
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'myf_visitor') then
+    create role myf_visitor nologin;
+  end if;
+  if not exists (select 1 from pg_roles where rolname = 'myf_signed_in') then
+    create role myf_signed_in nologin;
+  end if;
+  execute format('grant myf_visitor, myf_signed_in to %I with set true, inherit false', current_user);
+end $$;
+grant usage on schema public to myf_visitor, myf_signed_in;
+
+create function public.current_user_id() returns uuid
+language sql stable set search_path = '' as $$
+  select nullif(current_setting('app.user_id', true), '')::uuid
+$$;
+
 create type public.app_role as enum ('member', 'executive', 'admin', 'super_admin');
 create type public.member_status as enum ('waiting', 'active', 'away', 'declined');
 create type public.permission as enum ('fellowship_finances', 'shop_manager', 'shop_finances');
@@ -20,7 +39,7 @@ create type public.entry_kind as enum ('income', 'expense');
 -- Sheets, or added by an executive), so user_id may be empty.
 create table public.members (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid unique references auth.users (id) on delete set null,
+  user_id uuid unique references public.auth_users (id) on delete set null,
   first_name text not null check (length(trim(first_name)) between 1 and 80),
   last_name text not null check (length(trim(last_name)) between 1 and 80),
   phone text check (phone is null or length(phone) between 7 and 20),
@@ -43,14 +62,14 @@ create table public.members (
 
 -- One role per login. No row means no access beyond the public pages.
 create table public.user_roles (
-  user_id uuid primary key references auth.users (id) on delete cascade,
+  user_id uuid primary key references public.auth_users (id) on delete cascade,
   role public.app_role not null default 'member'
 );
 
 create table public.user_permissions (
-  user_id uuid not null references auth.users (id) on delete cascade,
+  user_id uuid not null references public.auth_users (id) on delete cascade,
   permission public.permission not null,
-  granted_by uuid default auth.uid() references auth.users (id) on delete set null,
+  granted_by uuid default public.current_user_id() references public.auth_users (id) on delete set null,
   granted_at timestamptz not null default now(),
   primary key (user_id, permission)
 );
@@ -93,7 +112,7 @@ create table public.rsvps (
 create table public.attendance (
   programme_id uuid not null references public.programmes (id) on delete cascade,
   member_id uuid not null references public.members (id) on delete cascade,
-  recorded_by uuid default auth.uid() references auth.users (id) on delete set null,
+  recorded_by uuid default public.current_user_id() references public.auth_users (id) on delete set null,
   recorded_at timestamptz not null default now(),
   primary key (programme_id, member_id)
 );
@@ -109,10 +128,10 @@ create table public.finance_entries (
   amount_pesewas bigint not null check (amount_pesewas between 1 and 100000000000),
   dues_member_id uuid references public.members (id) on delete restrict,
   dues_year int check (dues_year between 2000 and 2100),
-  recorded_by uuid not null default auth.uid() references auth.users (id) on delete restrict,
+  recorded_by uuid not null default public.current_user_id() references public.auth_users (id) on delete restrict,
   recorded_at timestamptz not null default now(),
   voided_at timestamptz,
-  voided_by uuid references auth.users (id) on delete restrict,
+  voided_by uuid references public.auth_users (id) on delete restrict,
   void_reason text,
   constraint dues_complete check (
     (dues_member_id is null) = (dues_year is null)
@@ -159,7 +178,7 @@ create function public.my_role() returns public.app_role
 language sql stable security definer set search_path = '' as $$
   select r.role from public.user_roles r
   join public.members m on m.user_id = r.user_id
-  where r.user_id = (select auth.uid()) and m.status in ('active', 'away')
+  where r.user_id = (select public.current_user_id()) and m.status in ('active', 'away')
 $$;
 
 create function public.is_member() returns boolean
@@ -187,12 +206,12 @@ create function public.can(p public.permission) returns boolean
 language sql stable security definer set search_path = '' as $$
   select public.is_executive() and (public.is_super_admin() or exists (
     select 1 from public.user_permissions
-    where user_id = (select auth.uid()) and permission = p))
+    where user_id = (select public.current_user_id()) and permission = p))
 $$;
 
 create function public.my_member_id() returns uuid
 language sql stable security definer set search_path = '' as $$
-  select id from public.members where user_id = (select auth.uid())
+  select id from public.members where user_id = (select public.current_user_id())
 $$;
 
 -- Guards ---------------------------------------------------------------
@@ -202,7 +221,7 @@ $$;
 create function public.guard_member_change() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  if (select auth.uid()) is null then return new; end if; -- setup and imports
+  if (select public.current_user_id()) is null then return new; end if; -- setup and imports
   -- Set only inside approve_member and request_to_join, for that transaction.
   if current_setting('bethel.linking', true) = 'on' then return new; end if;
   if tg_op = 'INSERT' then
@@ -237,7 +256,7 @@ create trigger guard_member_change before insert or update on public.members
 create function public.guard_role_change() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  if (select auth.uid()) is not null and not public.is_super_admin() then
+  if (select public.current_user_id()) is not null and not public.is_super_admin() then
     if (tg_op <> 'INSERT' and old.role in ('admin', 'super_admin'))
        or (tg_op <> 'DELETE' and new.role in ('admin', 'super_admin')) then
       raise exception 'Only a super admin can appoint or change admins' using errcode = '42501';
@@ -289,8 +308,8 @@ begin
     raise exception 'Finance entries are voided, not deleted' using errcode = '42501';
   end if;
   if tg_op = 'INSERT' then
-    if (select auth.uid()) is not null then
-      new.recorded_by := (select auth.uid());
+    if (select public.current_user_id()) is not null then
+      new.recorded_by := (select public.current_user_id());
       new.recorded_at := now();
       new.voided_at := null; new.voided_by := null; new.void_reason := null;
     end if;
@@ -304,7 +323,7 @@ begin
     raise exception 'Finance entries cannot be edited. Void it and add a new one' using errcode = '42501';
   end if;
   new.voided_at := now();
-  new.voided_by := coalesce((select auth.uid()), new.voided_by);
+  new.voided_by := coalesce((select public.current_user_id()), new.voided_by);
   return new;
 end $$;
 create trigger guard_finance_entry before insert or update or delete on public.finance_entries
@@ -314,7 +333,7 @@ create function public.write_audit() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   insert into public.audit_log (actor, action, table_name, old_row, new_row)
-  values ((select auth.uid()), tg_op, tg_table_name,
+  values ((select public.current_user_id()), tg_op, tg_table_name,
     case when tg_op <> 'INSERT' then to_jsonb(old) end,
     case when tg_op <> 'DELETE' then to_jsonb(new) end);
   return null;
@@ -336,7 +355,7 @@ create function public.request_to_join(
 ) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  if (select auth.uid()) is null then
+  if (select public.current_user_id()) is null then
     raise exception 'Sign in first' using errcode = '42501';
   end if;
   if over_18 is not true then
@@ -345,7 +364,7 @@ begin
   perform set_config('bethel.linking', 'on', true);
   insert into public.members (user_id, first_name, last_name, phone, birth_day, birth_month,
     adult_confirmed, feature_birthday)
-  values ((select auth.uid()), trim(request_to_join.first_name), trim(request_to_join.last_name),
+  values ((select public.current_user_id()), trim(request_to_join.first_name), trim(request_to_join.last_name),
     nullif(trim(request_to_join.phone), ''), request_to_join.birth_day, request_to_join.birth_month,
     true, coalesce(request_to_join.feature_birthday, false));
   perform set_config('bethel.linking', 'off', true);
@@ -388,6 +407,22 @@ begin
   end if;
   insert into public.user_roles (user_id, role) values (req.user_id, 'member')
     on conflict (user_id) do nothing;
+end $$;
+
+-- The very first super admin, when nobody could approve them. Called only by
+-- the website itself, for the one confirmed email named in its settings, and
+-- it does nothing once the fellowship has a super admin.
+create function public.claim_first_super_admin(who uuid) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('bethel_super_admin'));
+  if exists (select 1 from public.user_roles where role = 'super_admin') then return false; end if;
+  update public.members set status = 'active', joined_on = coalesce(joined_on, current_date)
+    where user_id = who;
+  if not found then return false; end if;
+  insert into public.user_roles (user_id, role) values (who, 'super_admin')
+    on conflict (user_id) do update set role = 'super_admin';
+  return true;
 end $$;
 
 -- Headline numbers for the home page: counts only, no names.
@@ -475,91 +510,91 @@ alter table public.site_links enable row level security;
 alter table public.audit_log enable row level security;
 
 -- Start from nothing, then grant only what each table needs.
-revoke all on all tables in schema public from anon, authenticated;
-revoke all on all functions in schema public from public, anon, authenticated;
+revoke all on all tables in schema public from public, myf_visitor, myf_signed_in;
+revoke all on all functions in schema public from public, myf_visitor, myf_signed_in;
 
-grant select on public.programmes, public.site_links to anon, authenticated;
-grant select, insert, update on public.members to authenticated;
+grant select on public.programmes, public.site_links to myf_visitor, myf_signed_in;
+grant select, insert, update on public.members to myf_signed_in;
 grant select, insert, update, delete on public.user_roles, public.user_permissions,
-  public.programme_parts, public.rsvps, public.attendance to authenticated;
-grant insert, update, delete on public.programmes, public.site_links to authenticated;
-grant select, insert on public.finance_entries to authenticated;
-grant update (void_reason) on public.finance_entries to authenticated;
-grant select, insert, update on public.dues_rates to authenticated;
-grant select on public.audit_log to authenticated;
+  public.programme_parts, public.rsvps, public.attendance to myf_signed_in;
+grant insert, update, delete on public.programmes, public.site_links to myf_signed_in;
+grant select, insert on public.finance_entries to myf_signed_in;
+grant update (void_reason) on public.finance_entries to myf_signed_in;
+grant select, insert, update on public.dues_rates to myf_signed_in;
+grant select on public.audit_log to myf_signed_in;
 
-grant execute on function public.my_role(), public.is_member(), public.is_executive(),
+grant execute on function public.current_user_id(), public.my_role(), public.is_member(), public.is_executive(),
   public.is_admin(), public.is_super_admin(), public.can(public.permission),
   public.my_member_id(), public.public_stats(), public.birthdays_this_month()
-  to anon, authenticated;
+  to myf_visitor, myf_signed_in;
 grant execute on function
   public.request_to_join(text, text, text, int, int, boolean, boolean),
   public.approve_member(uuid, uuid), public.my_dues(int),
   public.finance_month(date), public.dues_paid(int),
-  public.reply_to_part(uuid, boolean) to authenticated;
+  public.reply_to_part(uuid, boolean) to myf_signed_in;
 
-create policy "own record or executive" on public.members for select to authenticated
-  using (user_id = (select auth.uid()) or (select public.is_executive()));
-create policy "executives add people" on public.members for insert to authenticated
+create policy "own record or executive" on public.members for select to myf_signed_in
+  using (user_id = (select public.current_user_id()) or (select public.is_executive()));
+create policy "executives add people" on public.members for insert to myf_signed_in
   with check ((select public.is_executive()));
-create policy "own details or executive" on public.members for update to authenticated
-  using (user_id = (select auth.uid()) or (select public.is_executive()))
-  with check (user_id = (select auth.uid()) or (select public.is_executive()));
+create policy "own details or executive" on public.members for update to myf_signed_in
+  using (user_id = (select public.current_user_id()) or (select public.is_executive()))
+  with check (user_id = (select public.current_user_id()) or (select public.is_executive()));
 
-create policy "see own role" on public.user_roles for select to authenticated
-  using (user_id = (select auth.uid()) or (select public.is_admin()));
-create policy "admins manage roles" on public.user_roles for all to authenticated
+create policy "see own role" on public.user_roles for select to myf_signed_in
+  using (user_id = (select public.current_user_id()) or (select public.is_admin()));
+create policy "admins manage roles" on public.user_roles for all to myf_signed_in
   using ((select public.is_admin())) with check ((select public.is_admin()));
 
-create policy "see own permissions" on public.user_permissions for select to authenticated
-  using (user_id = (select auth.uid()) or (select public.is_admin()));
-create policy "super admins grant" on public.user_permissions for all to authenticated
+create policy "see own permissions" on public.user_permissions for select to myf_signed_in
+  using (user_id = (select public.current_user_id()) or (select public.is_admin()));
+create policy "super admins grant" on public.user_permissions for all to myf_signed_in
   using ((select public.is_super_admin())) with check ((select public.is_super_admin()));
 
-create policy "published programmes" on public.programmes for select to anon, authenticated
+create policy "published programmes" on public.programmes for select to myf_visitor, myf_signed_in
   using (published or (select public.is_executive()));
-create policy "executives manage programmes" on public.programmes for all to authenticated
+create policy "executives manage programmes" on public.programmes for all to myf_signed_in
   using ((select public.is_executive())) with check ((select public.is_executive()));
 
-create policy "own parts or executive" on public.programme_parts for select to authenticated
+create policy "own parts or executive" on public.programme_parts for select to myf_signed_in
   using ((member_id = (select public.my_member_id()) and (select public.is_member()))
     or (select public.is_executive()));
-create policy "executives manage parts" on public.programme_parts for all to authenticated
+create policy "executives manage parts" on public.programme_parts for all to myf_signed_in
   using ((select public.is_executive())) with check ((select public.is_executive()));
 
-create policy "own reply or executive" on public.rsvps for select to authenticated
+create policy "own reply or executive" on public.rsvps for select to myf_signed_in
   using (member_id = (select public.my_member_id()) or (select public.is_executive()));
-create policy "say you are coming" on public.rsvps for insert to authenticated
+create policy "say you are coming" on public.rsvps for insert to myf_signed_in
   with check (member_id = (select public.my_member_id()) and (select public.is_member())
     and exists (select 1 from public.programmes p where p.id = programme_id and p.published));
-create policy "change your mind" on public.rsvps for delete to authenticated
+create policy "change your mind" on public.rsvps for delete to myf_signed_in
   using (member_id = (select public.my_member_id()));
 
-create policy "own attendance or executive" on public.attendance for select to authenticated
+create policy "own attendance or executive" on public.attendance for select to myf_signed_in
   using (member_id = (select public.my_member_id()) or (select public.is_executive()));
-create policy "executives record attendance" on public.attendance for all to authenticated
+create policy "executives record attendance" on public.attendance for all to myf_signed_in
   using ((select public.is_executive())) with check ((select public.is_executive()));
 
-create policy "finance officers and own dues" on public.finance_entries for select to authenticated
+create policy "finance officers and own dues" on public.finance_entries for select to myf_signed_in
   using ((select public.can('fellowship_finances'))
     or (dues_member_id = (select public.my_member_id()) and (select public.is_member())));
-create policy "finance officers record" on public.finance_entries for insert to authenticated
+create policy "finance officers record" on public.finance_entries for insert to myf_signed_in
   with check ((select public.can('fellowship_finances')));
-create policy "finance officers void" on public.finance_entries for update to authenticated
+create policy "finance officers void" on public.finance_entries for update to myf_signed_in
   using ((select public.can('fellowship_finances')))
   with check ((select public.can('fellowship_finances')));
 
-create policy "members see the rate" on public.dues_rates for select to authenticated
+create policy "members see the rate" on public.dues_rates for select to myf_signed_in
   using ((select public.is_member()));
-create policy "finance officers set the rate" on public.dues_rates for all to authenticated
+create policy "finance officers set the rate" on public.dues_rates for all to myf_signed_in
   using ((select public.can('fellowship_finances')))
   with check ((select public.can('fellowship_finances')));
 
-create policy "public links" on public.site_links for select to anon, authenticated
+create policy "public links" on public.site_links for select to myf_visitor, myf_signed_in
   using (not members_only or (select public.is_member()));
-create policy "admins manage links" on public.site_links for all to authenticated
+create policy "admins manage links" on public.site_links for all to myf_signed_in
   using ((select public.is_admin())) with check ((select public.is_admin()));
 
 -- The log can hold finance rows, so those need the finance permission too.
-create policy "super admins read the log" on public.audit_log for select to authenticated
+create policy "super admins read the log" on public.audit_log for select to myf_signed_in
   using ((select public.is_super_admin()));

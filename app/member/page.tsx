@@ -5,7 +5,8 @@ import { Site } from "@/components/site";
 import { Check, DateTile, Empty, Hidden, Notice, PersonFields, type Search } from "@/components/ui";
 import { cedis, longDate, time, today, when } from "@/lib/format";
 import { requireUser } from "@/lib/session";
-import { db, must } from "@/lib/supabase";
+import type { Entry, Part, Programme } from "@/lib/types";
+import { rows } from "@/lib/db";
 
 export const metadata = { title: "My area" };
 
@@ -31,21 +32,20 @@ export default async function Member({ searchParams }: { searchParams: Search })
       </Site>
     );
   }
-  const supabase = await db();
   const year = Number(today().slice(0, 4));
-  const [nextUp, parts, duesRows, payments, link] = await Promise.all([
-    supabase.from("programmes").select("*, rsvps(member_id)").eq("rsvps.member_id", m.id).eq("published", true).neq("kind", "church").gte("held_on", today()).order("held_on").limit(1).then(must),
-    supabase.from("programme_parts").select("*, programmes!inner(title, held_on)").eq("member_id", m.id).gte("programmes.held_on", today()).then(must),
-    supabase.rpc("my_dues", { for_year: year }).then(must),
-    supabase.from("finance_entries").select("id, entry_date, amount_pesewas, dues_year").eq("dues_member_id", m.id).is("voided_at", null).order("entry_date", { ascending: false }).limit(24).then(must),
-    supabase.from("site_links").select("url").eq("name", "whatsapp").maybeSingle(),
+  const [[next], mine, [dues], payments, [whatsapp]] = await Promise.all([
+    rows<Programme & { coming: boolean }>`
+      select p.*, exists (select 1 from rsvps r where r.programme_id = p.id and r.member_id = ${m.id}) as coming
+      from programmes p where published and kind <> 'church' and held_on >= ${today()} order by held_on limit 1`,
+    rows<Part & { programme: string; held_on: string }>`
+      select x.*, p.title as programme, p.held_on from programme_parts x join programmes p on p.id = x.programme_id
+      where x.member_id = ${m.id} and p.held_on >= ${today()} order by p.held_on, x.starts_at`,
+    rows<{ due_pesewas: number | null; paid_pesewas: number }>`select * from my_dues(${year})`,
+    rows<Entry>`select * from finance_entries where dues_member_id = ${m.id} and voided_at is null order by entry_date desc limit 24`,
+    rows<{ url: string }>`select url from site_links where name = 'whatsapp'`,
   ]);
-  const next = nextUp[0];
-  const coming = next?.rsvps.length > 0;
-  const dues = duesRows[0] as { due_pesewas: number | null; paid_pesewas: number } | undefined;
+  const coming = next?.coming;
   const left = Math.max(0, (dues?.due_pesewas ?? 0) - (dues?.paid_pesewas ?? 0));
-  // Drafts are hidden from members, so a part may arrive without its programme.
-  const mine = parts.filter((p) => p.programmes).sort((a, b) => a.programmes.held_on.localeCompare(b.programmes.held_on));
   return (
     <Site>
       <section className="section wrap stack">
@@ -65,7 +65,7 @@ export default async function Member({ searchParams }: { searchParams: Search })
               <ul className="list">
                 {mine.map((p) => (
                   <li key={p.id}>
-                    <div className="grow"><h3>{p.title}</h3><p className="muted">{p.programmes.title}, {longDate(p.programmes.held_on)}{p.starts_at && `, ${time(p.starts_at)}`}</p></div>
+                    <div className="grow"><h3>{p.title}</h3><p className="muted">{p.programme}, {longDate(p.held_on)}{p.starts_at && `, ${time(p.starts_at)}`}</p></div>
                     {p.reply !== "asked" && <span className="badge">{p.reply === "confirmed" ? "Accepted" : "Declined"}</span>}
                     <div className="row">
                       {p.reply !== "confirmed" && <form action={replyToPart}><Hidden id={p.id} accept="yes" /><button className="btn btn-small">Accept</button></form>}
@@ -86,7 +86,7 @@ export default async function Member({ searchParams }: { searchParams: Search })
           <div className="card yellow">
             <h2>WhatsApp group</h2>
             <p>You’re approved, so you can join. Other people in the group will see your phone number.</p>
-            {link.data ? <p><a className="btn btn-dark" href={link.data.url}>Join the group</a></p> : <p>The link will be here soon.</p>}
+            {whatsapp ? <p><a className="btn btn-dark" href={whatsapp.url}>Join the group</a></p> : <p>The link will be here soon.</p>}
           </div>
         </div>
         <div className="card">

@@ -3,9 +3,10 @@ import { addPart, assignPart, markAttendance, publishProgramme, removePart, save
 import { Office } from "@/components/office";
 import { ProgrammeFields } from "@/components/programme-fields";
 import { Empty, Field, Hidden, type Search } from "@/components/ui";
-import { longDate, time, weekday, when } from "@/lib/format";
+import { isId, longDate, time, weekday, when } from "@/lib/format";
 import { requireExecutive } from "@/lib/session";
-import { db, must } from "@/lib/supabase";
+import type { Member, Part, Programme } from "@/lib/types";
+import { rows } from "@/lib/db";
 
 export const metadata = { title: "Programme" };
 const REPLY = { asked: "Asked", confirmed: "Confirmed", declined: "Declined" };
@@ -13,14 +14,14 @@ const REPLY = { asked: "Asked", confirmed: "Confirmed", declined: "Declined" };
 export default async function Plan({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Search }) {
   await requireExecutive();
   const { id } = await params;
-  const supabase = await db();
-  const { data: p } = await supabase.from("programmes").select("*").eq("id", id).maybeSingle();
+  if (!isId(id)) notFound();
+  const [p] = await rows<Programme>`select * from programmes where id = ${id}`;
   if (!p) notFound();
   const [parts, people, here, coming] = await Promise.all([
-    supabase.from("programme_parts").select("*").eq("programme_id", id).order("starts_at", { nullsFirst: false }).order("created_at").then(must),
-    supabase.from("members").select("id, first_name, last_name, status").in("status", ["active", "away"]).order("first_name").order("last_name").then(must),
-    supabase.from("attendance").select("member_id").eq("programme_id", id).then(must),
-    supabase.from("rsvps").select("member_id").eq("programme_id", id).then(must),
+    rows<Part>`select * from programme_parts where programme_id = ${id} order by starts_at nulls last, created_at`,
+    rows<Member>`select * from members where status in ('active', 'away') order by first_name, last_name`,
+    rows<{ member_id: string }>`select member_id from attendance where programme_id = ${id}`,
+    rows<{ member_id: string }>`select member_id from rsvps where programme_id = ${id}`,
   ]);
   const present = new Set(here.map((a) => a.member_id));
   const going = new Set(coming.map((a) => a.member_id));

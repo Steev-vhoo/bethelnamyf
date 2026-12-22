@@ -10,7 +10,7 @@ export const MESSAGES: Record<string, string> = {
   voided: "Entry voided. It stays in the records, marked with your reason.",
   published: "Published. Everyone can see it now.",
   hidden: "Hidden from the public site.",
-  sent: "If that email has an account, a link is on its way.",
+  sent: "Code sent. Check your spam folder too.",
   password: "Your password is changed.",
   denied: "You don’t have permission to do that.",
   check: "Some details weren’t right. Check them and try again.",
@@ -18,9 +18,9 @@ export const MESSAGES: Record<string, string> = {
   gone: "That has already been dealt with, or no longer exists.",
   lastsuper: "There must always be at least one super admin. Appoint another first.",
   login: "That email and password don’t match an account.",
-  unconfirmed: "Confirm your email first. Use the code or link we sent you.",
   code: "That code is wrong or has expired. Ask for a new one.",
-  link: "That link has expired. Ask for a new one.",
+  recent: "For your safety, confirm your email again before changing your password.",
+  noemail: "We can’t send emails yet. Please speak to a Bethel MYF executive.",
   weak: "Choose a password with at least 8 characters.",
   slow: "Too many tries. Wait a few minutes and try again.",
   adult: "Membership accounts are for people aged 18 and over.",
@@ -32,7 +32,7 @@ export function finish(path: string, code: string): never {
   redirect(`${path}${path.includes("?") ? "&" : "?"}m=${code}`);
 }
 
-type DbError = { code?: string; message: string } | null;
+export type DbError = { code?: string; message: string } | null;
 /** Ends a form: back to the page with a plain-language result. */
 export function settle(path: string, error: DbError, ok = "saved"): never {
   if (!error) finish(path, ok);

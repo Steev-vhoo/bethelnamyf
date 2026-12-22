@@ -3,23 +3,25 @@ import { Office } from "@/components/office";
 import { DateTile, Empty, type Search } from "@/components/ui";
 import { birthday, daysUntil, longDate, today, weekday, when } from "@/lib/format";
 import { requireExecutive } from "@/lib/session";
-import { db, must } from "@/lib/supabase";
+import type { Member, Programme, Stats } from "@/lib/types";
+import { rows } from "@/lib/db";
 
 export const metadata = { title: "Overview" };
 
 export default async function Overview({ searchParams }: { searchParams: Search }) {
   await requireExecutive();
-  const supabase = await db();
-  const [statsRow, people, nextUp] = await Promise.all([
-    supabase.rpc("public_stats").then(must),
-    supabase.from("members").select("id, first_name, last_name, status, created_at, birth_day, birth_month, feature_birthday").in("status", ["active", "waiting"]).order("created_at").then(must),
-    supabase.from("programmes").select("*, programme_parts(reply), rsvps(member_id)").neq("kind", "church").gte("held_on", today()).order("held_on").limit(1).then(must),
+  const [[{ stats }], people, [next]] = await Promise.all([
+    rows<{ stats: Stats }>`select public_stats() as stats`,
+    rows<Member>`select * from members where status in ('active', 'waiting') order by created_at`,
+    rows<Programme & { parts: number; confirmed: number; going: number }>`
+      select p.*, (select count(*) from programme_parts x where x.programme_id = p.id) as parts,
+        (select count(*) from programme_parts x where x.programme_id = p.id and x.reply = 'confirmed') as confirmed,
+        (select count(*) from rsvps r where r.programme_id = p.id) as going
+      from programmes p where kind <> 'church' and held_on >= ${today()} order by held_on limit 1`,
   ]);
-  const stats = statsRow as { members: number; last_attendance: number };
   const waiting = people.filter((p) => p.status === "waiting");
   const birthdays = people.filter((p) => p.status === "active" && p.birth_day && p.birth_month)
     .map((p) => ({ ...p, days: daysUntil(p.birth_day!, p.birth_month!) })).filter((p) => p.days <= 30).sort((a, b) => a.days - b.days);
-  const next = nextUp[0];
   return (
     <Office title="Overview" intro={`${weekday(today())} ${longDate(today())}`} current="/office" search={searchParams}>
       <div className="grid grid-small">
@@ -32,7 +34,7 @@ export default async function Overview({ searchParams }: { searchParams: Search 
           <div className="card indigo">
             <h2>Next programme</h2>
             <div className="row"><DateTile date={next.held_on} /><b>{next.title}<br />{[when(next), next.venue].filter(Boolean).join(", ")}</b></div>
-            <p>{next.programme_parts.filter((p) => p.reply === "confirmed").length} of {next.programme_parts.length} parts are confirmed. {next.rsvps.length} {next.rsvps.length === 1 ? "person has" : "people have"} said they’re coming.{!next.published && " It is not on the public site yet."}</p>
+            <p>{next.confirmed} of {next.parts} parts are confirmed. {next.going} {next.going === 1 ? "person has" : "people have"} said they’re coming.{!next.published && " It is not on the public site yet."}</p>
             <p><Link href={`/office/programmes/${next.id}`} className="btn">Open the plan</Link></p>
           </div>
         ) : <div className="card"><h2>Next programme</h2><Empty>Nothing planned yet.</Empty><p><Link href="/office/programmes" className="btn">Add a programme</Link></p></div>}

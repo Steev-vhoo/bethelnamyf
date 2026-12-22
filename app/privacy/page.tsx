@@ -8,7 +8,7 @@ export default function Privacy() {
       <section className="section wrap stack" style={{ maxWidth: 760 }}>
         <h1>Privacy</h1>
         <h2>What we keep</h2>
-        <p>For members: name, phone number, birthday (day and month, never the year), team, attendance, parts in programmes, and dues paid.</p>
+        <p>For members: name, phone number, birthday (day and month, never the year), email address, team, attendance, parts in programmes, and dues paid.</p>
         <h2>Who can see it</h2>
         <p>Visitors see totals only. You can see your own record. Executives can see member records so they can run the fellowship. Payments are seen only by you and the people a super admin has named as finance officers.</p>
         <h2>What you choose</h2>

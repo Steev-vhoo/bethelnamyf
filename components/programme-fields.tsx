@@ -1,7 +1,7 @@
-import type { Database } from "@/lib/database.types";
+import type { Programme } from "@/lib/types";
 import { Field } from "./ui";
 
-export function ProgrammeFields({ p }: { p?: Database["public"]["Tables"]["programmes"]["Row"] }) {
+export function ProgrammeFields({ p }: { p?: Programme }) {
   return (
     <>
       <Field label="Title"><input name="title" required maxLength={120} defaultValue={p?.title} /></Field>

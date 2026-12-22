@@ -5,13 +5,15 @@ import { ProgrammeFields } from "@/components/programme-fields";
 import { DateTile, Empty, type Search } from "@/components/ui";
 import { longDate, today, when } from "@/lib/format";
 import { requireExecutive } from "@/lib/session";
-import { db, must } from "@/lib/supabase";
+import type { Programme } from "@/lib/types";
+import { rows } from "@/lib/db";
 
 export const metadata = { title: "Programmes" };
 
 export default async function OfficeProgrammes({ searchParams }: { searchParams: Search }) {
   await requireExecutive();
-  const all = await (await db()).from("programmes").select("*, attendance(count)").order("held_on").then(must);
+  const all = await rows<Programme & { attended: number }>`
+    select p.*, (select count(*) from attendance a where a.programme_id = p.id) as attended from programmes p order by held_on`;
   const coming = all.filter((p) => p.held_on >= today());
   const past = all.filter((p) => p.held_on < today()).reverse();
   return (
@@ -25,7 +27,7 @@ export default async function OfficeProgrammes({ searchParams }: { searchParams:
       <details className="card"><summary>Add a programme</summary><form action={addProgramme} className="form"><ProgrammeFields /><button className="btn">Add as a draft</button></form></details>
       <div className="card">
         <h2>Past programmes</h2>
-        {past.length ? <ul className="list">{past.map((p) => <li key={p.id}><div className="grow"><h3><Link href={`/office/programmes/${p.id}`}>{p.title}</Link></h3><p className="muted">{longDate(p.held_on)}</p></div><span>{p.attendance[0]?.count ?? 0} attended</span></li>)}</ul> : <Empty>None yet.</Empty>}
+        {past.length ? <ul className="list">{past.map((p) => <li key={p.id}><div className="grow"><h3><Link href={`/office/programmes/${p.id}`}>{p.title}</Link></h3><p className="muted">{longDate(p.held_on)}</p></div><span>{p.attended} attended</span></li>)}</ul> : <Empty>None yet.</Empty>}
       </div>
     </Office>
   );

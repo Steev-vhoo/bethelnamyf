@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getMe } from "@/lib/session";
-import { db, must } from "@/lib/supabase";
+import type { SiteLink } from "@/lib/types";
+import { rows } from "@/lib/db";
 import { Logos } from "./ui";
 
 export async function Site({ current, children }: { current?: string; children: ReactNode }) {
-  const [me, links] = await Promise.all([getMe(), db().then((d) => d.from("site_links").select("name, url")).then(must)]);
+  const [me, links] = await Promise.all([getMe(), rows<SiteLink>`select name, url from site_links`]);
   const nav = [["/", "Home"], ["/programmes", "Programmes"], ...(me?.executive ? [["/office", "Executive area"]] : [])];
   return (
     <>

@@ -2,19 +2,21 @@ import { notFound } from "next/navigation";
 import { saveMember } from "@/app/actions";
 import { Office } from "@/components/office";
 import { Back, Check, Empty, Field, Hidden, PersonFields, type Search } from "@/components/ui";
-import { longDate } from "@/lib/format";
+import { isId, longDate } from "@/lib/format";
 import { requireExecutive } from "@/lib/session";
-import { db, must } from "@/lib/supabase";
+import type { Member } from "@/lib/types";
+import { rows } from "@/lib/db";
 
 export const metadata = { title: "Member" };
 
 export default async function MemberRecord({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Search }) {
   const me = await requireExecutive();
   const { id } = await params;
-  const supabase = await db();
-  const { data: m } = await supabase.from("members").select("*").eq("id", id).maybeSingle();
+  if (!isId(id)) notFound();
+  const [m] = await rows<Member>`select * from members where id = ${id}`;
   if (!m) notFound();
-  const came = await supabase.from("attendance").select("programmes(id, title, held_on)").eq("member_id", id).then(must);
+  const came = await rows<{ id: string; title: string; held_on: string }>`
+    select p.id, p.title, p.held_on from attendance a join programmes p on p.id = a.programme_id where a.member_id = ${id} order by p.held_on desc`;
   // Accounts are approved from the members list. After that, only an admin changes the status.
   const canSetStatus = m.status !== "waiting" && (me.admin || !m.user_id);
   return (
@@ -30,7 +32,7 @@ export default async function MemberRecord({ params, searchParams }: { params: P
           <Check name="photo_consent" checked={m.photo_consent}>Agreed to appear in photo albums</Check>
           <button className="btn">Save</button>
         </form>
-        <div className="card"><h2>Attendance</h2>{came.length ? <ul className="list">{came.map((a) => a.programmes && <li key={a.programmes.id}><b>{a.programmes.title}</b><span>{longDate(a.programmes.held_on)}</span></li>)}</ul> : <Empty>No attendance recorded yet.</Empty>}</div>
+        <div className="card"><h2>Attendance</h2>{came.length ? <ul className="list">{came.map((p) => <li key={p.id}><b>{p.title}</b><span>{longDate(p.held_on)}</span></li>)}</ul> : <Empty>No attendance recorded yet.</Empty>}</div>
       </div>
     </Office>
   );

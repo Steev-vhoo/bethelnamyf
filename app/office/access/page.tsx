@@ -3,7 +3,8 @@ import { saveLink, setPermission, setRole } from "@/app/actions";
 import { Office } from "@/components/office";
 import { Field, Hidden, type Search } from "@/components/ui";
 import { requireExecutive, type Permission, type Role } from "@/lib/session";
-import { db, must } from "@/lib/supabase";
+import type { SiteLink } from "@/lib/types";
+import { rows } from "@/lib/db";
 
 export const metadata = { title: "Roles and access" };
 const ROLES: [Role, string][] = [["member", "Member"], ["executive", "Executive"], ["admin", "Admin"], ["super_admin", "Super admin"]];
@@ -19,12 +20,11 @@ const LINKS = [["facebook", "Facebook page"], ["tiktok", "TikTok page"], ["whats
 export default async function Access({ searchParams }: { searchParams: Search }) {
   const me = await requireExecutive();
   if (!me.admin) redirect("/office");
-  const supabase = await db();
   const [people, roles, perms, links] = await Promise.all([
-    supabase.from("members").select("user_id, first_name, last_name").not("user_id", "is", null).in("status", ["active", "away"]).order("first_name").then(must),
-    supabase.from("user_roles").select("*").then(must),
-    supabase.from("user_permissions").select("user_id, permission").then(must),
-    supabase.from("site_links").select("name, url").then(must),
+    rows<{ user_id: string; first_name: string; last_name: string }>`select user_id, first_name, last_name from members where user_id is not null and status in ('active', 'away') order by first_name`,
+    rows<{ user_id: string; role: Role }>`select * from user_roles`,
+    rows<{ user_id: string; permission: Permission }>`select user_id, permission from user_permissions`,
+    rows<SiteLink>`select name, url from site_links`,
   ]);
   const roleOf = new Map(roles.map((r) => [r.user_id, r.role]));
   const supers = roles.filter((r) => r.role === "super_admin").length;
@@ -35,7 +35,7 @@ export default async function Access({ searchParams }: { searchParams: Search })
         <h2>People with a sign-in</h2>
         <ul className="list">
           {people.map((p) => {
-            const uid = p.user_id!;
+            const uid = p.user_id;
             const role = roleOf.get(uid) ?? "member";
             const high = role === "admin" || role === "super_admin";
             const who = `${p.first_name} ${p.last_name}`;

@@ -1,104 +1,136 @@
 "use server";
 
+import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import type { Database } from "@/lib/database.types";
-import { toPesewas } from "@/lib/format";
-import { finish, settle } from "@/lib/messages";
-import { requireExecutive, requireUser, type Permission, type Role } from "@/lib/session";
-import { db } from "@/lib/supabase";
+import { auth, canReturn, claimFirstSuperAdmin, googleSignIn, setPassword, signOutEverywhere, withinLimit } from "@/lib/auth";
+import { rows } from "@/lib/db";
+import { isId, toPesewas } from "@/lib/format";
+import { mailReady, sendCode } from "@/lib/mail";
+import { finish, settle, type DbError } from "@/lib/messages";
+import { requireExecutive, requireUser } from "@/lib/session";
 
 // Anyone can call these directly, not just through our forms. Every one checks
 // who is asking, and the database checks again.
 
-type Enums = Database["public"]["Enums"];
 const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const orNull = (f: FormData, k: string) => text(f, k) || null;
-const num = (f: FormData, k: string) => (/^\d+$/.test(text(f, k)) ? Number(text(f, k)) : null);
+const num = (f: FormData, k: string) => (/^\d{1,9}$/.test(text(f, k)) ? Number(text(f, k)) : null);
 const on = (f: FormData, k: string) => f.get(k) === "on";
 function id(f: FormData, k = "id") {
   const v = text(f, k);
-  if (!/^[0-9a-f-]{36}$/i.test(v)) throw new Error("Bad id");
+  if (!isId(v)) throw new Error("Bad id");
   return v;
 }
-const siteUrl = async () => {
-  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL;
-  const h = await headers();
-  return `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
-};
+
+/** Waits for a change and says what went wrong, if anything. */
+async function attempt(work: Promise<unknown>): Promise<DbError> {
+  try {
+    await work;
+    return null;
+  } catch (error) {
+    return error as { code?: string; message: string };
+  }
+}
+/** The same, for a change that must reach a record the person may change. */
+const change = (work: Promise<unknown[]>, code = "P0002") =>
+  attempt(work.then((r) => { if (!r.length) throw Object.assign(new Error("Nothing changed"), { code }); }));
 
 // Accounts ---------------------------------------------------------------
 
+const emailOf = (f: FormData) => text(f, "email").toLowerCase();
+const from = async () => (await headers()).get("x-real-ip") ?? "local";
+
 export async function signIn(f: FormData) {
-  const { error } = await (await db()).auth.signInWithPassword({ email: text(f, "email"), password: String(f.get("password") ?? "") });
-  if (error) finish("/sign-in", error.code === "email_not_confirmed" ? "unconfirmed" : error.status === 429 ? "slow" : "login");
+  const email = emailOf(f);
+  if (!(await withinLimit(`password:${email}`, 10, 600)) || !(await withinLimit(`password-from:${await from()}`, 100, 600))) finish("/sign-in", "slow");
+  let user;
+  try {
+    ({ user } = await auth.api.signInEmail({ body: { email, password: String(f.get("password") ?? "") }, headers: await headers() }));
+  } catch (error) {
+    if (error instanceof APIError) finish("/sign-in", "login");
+    throw error;
+  }
+  await claimFirstSuperAdmin(user.id, user.email);
   redirect("/member");
 }
 
 export async function signInWithGoogle() {
-  const { data, error } = await (await db()).auth.signInWithOAuth({
-    provider: "google",
-    options: { redirectTo: `${await siteUrl()}/auth/callback` },
-  });
-  if (error || !data.url) finish("/sign-in", "wrong");
-  redirect(data.url);
+  if (!googleSignIn) finish("/sign-in", "wrong");
+  const { url } = await auth.api.signInSocial({ body: { provider: "google", callbackURL: "/member", errorCallbackURL: "/sign-in?m=wrong" }, headers: await headers() });
+  if (!url) finish("/sign-in", "wrong");
+  redirect(url);
 }
 
-export async function createAccount(f: FormData) {
-  const email = text(f, "email");
-  const { data, error } = await (await db()).auth.signUp({ email, password: String(f.get("password") ?? "") });
-  if (error) finish("/join", error.code === "weak_password" ? "weak" : error.status === 429 ? "slow" : "check");
-  redirect(data.session ? "/join" : `/join?email=${encodeURIComponent(email)}`);
+// Joining and a forgotten password both start by proving the email address.
+// The page says the same thing whether or not that address has an account.
+const startOf = (f: FormData) => (f.get("for") === "password" ? "/forgot" : "/join");
+
+export async function emailCode(f: FormData) {
+  const start = startOf(f);
+  const email = emailOf(f);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) finish(start, "check");
+  if (!mailReady) finish(start, "noemail");
+  if (!(await withinLimit(`code:${email}`, 5, 3600)) || !(await withinLimit(`code-from:${await from()}`, 60, 3600))) finish(start, "slow");
+  try {
+    await sendCode(email, await auth.api.createVerificationOTP({ body: { email, type: "sign-in" } }));
+  } catch (error) {
+    console.error("Could not send a code:", error instanceof Error ? error.message : error);
+    finish(start, "wrong");
+  }
+  finish(`${start}?email=${encodeURIComponent(email)}`, "sent");
 }
 
 export async function confirmCode(f: FormData) {
-  const email = text(f, "email");
-  const { error } = await (await db()).auth.verifyOtp({ email, token: text(f, "code"), type: "email" });
-  if (error) finish(`/join?email=${encodeURIComponent(email)}`, "code");
-  redirect("/join");
+  const start = startOf(f);
+  const email = emailOf(f);
+  let user;
+  try {
+    ({ user } = await auth.api.signInEmailOTP({ body: { email, otp: text(f, "code") }, headers: await headers() }));
+  } catch (error) {
+    if (error instanceof APIError) finish(`${start}?email=${encodeURIComponent(email)}`, "code");
+    throw error;
+  }
+  await claimFirstSuperAdmin(user.id, user.email);
+  redirect(start === "/forgot" ? "/new-password" : "/join");
 }
 
-export async function resendCode(f: FormData) {
-  const email = text(f, "email");
-  const { error } = await (await db()).auth.resend({ type: "signup", email });
-  finish(`/join?email=${encodeURIComponent(email)}`, error?.status === 429 ? "slow" : "sent");
-}
-
-export async function forgotPassword(f: FormData) {
-  const { error } = await (await db()).auth.resetPasswordForEmail(text(f, "email"));
-  finish("/forgot", error?.status === 429 ? "slow" : "sent");
-}
+const goodPassword = (p: string) => p.length >= 8 && p.length <= 128;
 
 export async function newPassword(f: FormData) {
-  await requireUser();
-  const { error } = await (await db()).auth.updateUser({ password: String(f.get("password") ?? "") });
-  if (error) finish("/new-password", error.code === "weak_password" ? "weak" : "check");
+  const me = await requireUser();
+  // A phone left signed in must not be enough to take over the account.
+  if (Date.now() - me.since.getTime() > 15 * 60_000) finish("/forgot", "recent");
+  const password = String(f.get("password") ?? "");
+  if (!goodPassword(password)) finish("/new-password", "weak");
+  await setPassword(me.userId, password);
+  await signOutEverywhere(me.userId);
+  await auth.api.signInEmail({ body: { email: me.email, password }, headers: await headers() });
   finish("/member", "password");
 }
 
 export async function signOut() {
-  await (await db()).auth.signOut({ scope: "local" });
+  await auth.api.signOut({ headers: await headers() });
   redirect("/");
 }
 
 // Members ----------------------------------------------------------------
 
 export async function requestToJoin(f: FormData) {
-  await requireUser();
+  const me = await requireUser();
   if (!on(f, "over_18")) finish("/join", "adult");
   const birth_day = num(f, "birth_day");
   const birth_month = num(f, "birth_month");
   if (!birth_day || !birth_month) finish("/join", "check");
-  const { error } = await (await db()).rpc("request_to_join", {
-    first_name: text(f, "first_name"),
-    last_name: text(f, "last_name"),
-    phone: text(f, "phone"),
-    birth_day,
-    birth_month,
-    over_18: true,
-    feature_birthday: on(f, "feature_birthday"),
-  });
+  if (!(await canReturn(me.userId))) {
+    const password = String(f.get("password") ?? "");
+    if (!goodPassword(password)) finish("/join", "weak");
+    await setPassword(me.userId, password);
+  }
+  const error = await attempt(rows`select request_to_join(${text(f, "first_name")}, ${text(f, "last_name")}, ${text(f, "phone")},
+    ${birth_day}, ${birth_month}, true, ${on(f, "feature_birthday")})`);
   if (error) settle("/join", error);
+  await claimFirstSuperAdmin(me.userId, me.email);
   redirect("/member");
 }
 
@@ -114,7 +146,10 @@ const details = (f: FormData) => ({
 
 export async function saveMyProfile(f: FormData) {
   const me = await requireUser();
-  const { error } = await (await db()).from("members").update(details(f)).eq("user_id", me.userId).select("id").single();
+  const d = details(f);
+  const error = await change(rows`update members set first_name = ${d.first_name}, last_name = ${d.last_name}, phone = ${d.phone},
+    birth_day = ${d.birth_day}, birth_month = ${d.birth_month}, feature_birthday = ${d.feature_birthday}, photo_consent = ${d.photo_consent}
+    where user_id = ${me.userId} returning id`);
   settle("/member", error);
 }
 
@@ -122,17 +157,16 @@ export async function setComing(f: FormData) {
   const me = await requireUser();
   const back = f.get("from") === "member" ? "/member" : "/programmes";
   if (!me.approved || !me.member) redirect("/member");
-  const row = { programme_id: id(f), member_id: me.member.id };
-  const t = (await db()).from("rsvps");
-  const { error } = f.get("coming") === "yes" ? await t.insert(row) : await t.delete().match(row);
-  // Pressing the button twice is not a mistake worth reporting.
-  if (error && error.code !== "23505") settle(back, error);
+  const error = await attempt(f.get("coming") === "yes"
+    ? rows`insert into rsvps (programme_id, member_id) values (${id(f)}, ${me.member.id}) on conflict do nothing`
+    : rows`delete from rsvps where programme_id = ${id(f)} and member_id = ${me.member.id}`);
+  if (error) settle(back, error);
   redirect(back);
 }
 
 export async function replyToPart(f: FormData) {
   await requireUser();
-  const { error } = await (await db()).rpc("reply_to_part", { part_id: id(f), accept: f.get("accept") === "yes" });
+  const error = await attempt(rows`select reply_to_part(${id(f)}, ${f.get("accept") === "yes"})`);
   settle("/member", error);
 }
 
@@ -140,40 +174,41 @@ export async function replyToPart(f: FormData) {
 
 export async function addMember(f: FormData) {
   await requireExecutive();
-  const { error } = await (await db()).from("members").insert({ ...details(f), team: orNull(f, "team"), joined_on: orNull(f, "joined_on"), status: "active" });
+  const d = details(f);
+  const error = await attempt(rows`insert into members (first_name, last_name, phone, birth_day, birth_month, feature_birthday, photo_consent, team, joined_on, status)
+    values (${d.first_name}, ${d.last_name}, ${d.phone}, ${d.birth_day}, ${d.birth_month}, ${d.feature_birthday}, ${d.photo_consent},
+      ${orNull(f, "team")}, ${orNull(f, "joined_on")}, 'active')`);
   settle("/office/members", error, "added");
 }
 
 export async function saveMember(f: FormData) {
   await requireExecutive();
   const mid = id(f);
-  const status = text(f, "status") as Enums["member_status"];
-  const { error } = await (await db())
-    .from("members")
-    .update({ ...details(f), team: orNull(f, "team"), joined_on: orNull(f, "joined_on"), ...(status ? { status } : {}) })
-    .eq("id", mid)
-    .select("id")
-    .single();
+  const d = details(f);
+  const error = await change(rows`update members set first_name = ${d.first_name}, last_name = ${d.last_name}, phone = ${d.phone},
+    birth_day = ${d.birth_day}, birth_month = ${d.birth_month}, feature_birthday = ${d.feature_birthday}, photo_consent = ${d.photo_consent},
+    team = ${orNull(f, "team")}, joined_on = ${orNull(f, "joined_on")}, status = coalesce(${orNull(f, "status")}, status)
+    where id = ${mid} returning id`);
   settle(`/office/members/${mid}`, error);
 }
 
 export async function approveMember(f: FormData) {
   await requireExecutive();
-  const existing = text(f, "existing_id");
-  const { error } = await (await db()).rpc("approve_member", { request_id: id(f), ...(existing ? { existing_id: id(f, "existing_id") } : {}) });
+  const existing = text(f, "existing_id") ? id(f, "existing_id") : null;
+  const error = await attempt(rows`select approve_member(${id(f)}, ${existing})`);
   settle("/office/members", error, "approved");
 }
 
 export async function declineMember(f: FormData) {
   await requireExecutive();
-  const { error } = await (await db()).from("members").update({ status: "declined" }).eq("id", id(f)).eq("status", "waiting").select("id").single();
+  const error = await change(rows`update members set status = 'declined' where id = ${id(f)} and status = 'waiting' returning id`);
   settle("/office/members", error, "declined");
 }
 
 const programme = (f: FormData) => ({
   title: text(f, "title"),
   summary: orNull(f, "summary"),
-  kind: text(f, "kind") as Enums["programme_kind"],
+  kind: text(f, "kind"),
   held_on: text(f, "held_on"),
   starts_at: orNull(f, "starts_at"),
   time_note: orNull(f, "time_note"),
@@ -182,15 +217,20 @@ const programme = (f: FormData) => ({
 
 export async function addProgramme(f: FormData) {
   await requireExecutive();
-  const { data, error } = await (await db()).from("programmes").insert(programme(f)).select("id").single();
+  const p = programme(f);
+  let pid = "";
+  const error = await attempt(rows<{ id: string }>`insert into programmes (title, summary, kind, held_on, starts_at, time_note, venue)
+    values (${p.title}, ${p.summary}, ${p.kind}, ${p.held_on}, ${p.starts_at}, ${p.time_note}, ${p.venue}) returning id`.then(([r]) => { pid = r.id; }));
   if (error) settle("/office/programmes", error);
-  finish(`/office/programmes/${data.id}`, "added");
+  finish(`/office/programmes/${pid}`, "added");
 }
 
 export async function saveProgramme(f: FormData) {
   await requireExecutive();
   const pid = id(f);
-  const { error } = await (await db()).from("programmes").update(programme(f)).eq("id", pid).select("id").single();
+  const p = programme(f);
+  const error = await change(rows`update programmes set title = ${p.title}, summary = ${p.summary}, kind = ${p.kind}, held_on = ${p.held_on},
+    starts_at = ${p.starts_at}, time_note = ${p.time_note}, venue = ${p.venue} where id = ${pid} returning id`);
   settle(`/office/programmes/${pid}`, error);
 }
 
@@ -198,38 +238,38 @@ export async function publishProgramme(f: FormData) {
   await requireExecutive();
   const pid = id(f);
   const published = f.get("published") === "yes";
-  const { error } = await (await db()).from("programmes").update({ published }).eq("id", pid).select("id").single();
+  const error = await change(rows`update programmes set published = ${published} where id = ${pid} returning id`);
   settle(`/office/programmes/${pid}`, error, published ? "published" : "hidden");
 }
 
 export async function addPart(f: FormData) {
   await requireExecutive();
   const pid = id(f, "programme_id");
-  const { error } = await (await db())
-    .from("programme_parts")
-    .insert({ programme_id: pid, title: text(f, "title"), starts_at: orNull(f, "starts_at"), member_id: orNull(f, "member_id") });
+  const error = await attempt(rows`insert into programme_parts (programme_id, title, starts_at, member_id)
+    values (${pid}, ${text(f, "title")}, ${orNull(f, "starts_at")}, ${orNull(f, "member_id")})`);
   settle(`/office/programmes/${pid}`, error, "added");
 }
 
 export async function assignPart(f: FormData) {
   await requireExecutive();
-  const { error } = await (await db()).from("programme_parts").update({ member_id: orNull(f, "member_id") }).eq("id", id(f)).select("id").single();
+  const error = await change(rows`update programme_parts set member_id = ${orNull(f, "member_id")} where id = ${id(f)} returning id`);
   settle(`/office/programmes/${id(f, "programme_id")}`, error);
 }
 
 export async function removePart(f: FormData) {
   await requireExecutive();
-  const { error } = await (await db()).from("programme_parts").delete().eq("id", id(f));
+  const error = await attempt(rows`delete from programme_parts where id = ${id(f)}`);
   settle(`/office/programmes/${id(f, "programme_id")}`, error);
 }
 
 export async function markAttendance(f: FormData) {
   await requireExecutive();
-  const row = { programme_id: id(f, "programme_id"), member_id: id(f) };
-  const back = `/office/programmes/${row.programme_id}`;
-  const t = (await db()).from("attendance");
-  const { error } = f.get("here") === "yes" ? await t.insert(row) : await t.delete().match(row);
-  if (error && error.code !== "23505") settle(back, error);
+  const pid = id(f, "programme_id");
+  const back = `/office/programmes/${pid}`;
+  const error = await attempt(f.get("here") === "yes"
+    ? rows`insert into attendance (programme_id, member_id) values (${pid}, ${id(f)}) on conflict do nothing`
+    : rows`delete from attendance where programme_id = ${pid} and member_id = ${id(f)}`);
+  if (error) settle(back, error);
   redirect(`${back}#attendance`);
 }
 
@@ -241,14 +281,8 @@ export async function addEntry(f: FormData) {
   const amount_pesewas = toPesewas(text(f, "amount"));
   if (!amount_pesewas) finish(back, "check");
   const dues = orNull(f, "dues_member_id");
-  const { error } = await (await db()).from("finance_entries").insert({
-    entry_date: date,
-    description: text(f, "description"),
-    kind: text(f, "kind") as Enums["entry_kind"],
-    amount_pesewas,
-    dues_member_id: dues,
-    dues_year: dues ? num(f, "dues_year") : null,
-  });
+  const error = await attempt(rows`insert into finance_entries (entry_date, description, kind, amount_pesewas, dues_member_id, dues_year)
+    values (${date}, ${text(f, "description")}, ${text(f, "kind")}, ${amount_pesewas}, ${dues}, ${dues ? num(f, "dues_year") : null})`);
   settle(back, error, "added");
 }
 
@@ -257,7 +291,7 @@ export async function voidEntry(f: FormData) {
   const month = /^\d{4}-\d\d$/.test(text(f, "month")) ? `?month=${text(f, "month")}` : "";
   const reason = text(f, "reason");
   if (!reason) finish(`/office/finances${month}`, "check");
-  const { error } = await (await db()).from("finance_entries").update({ void_reason: reason }).eq("id", id(f)).select("id").single();
+  const error = await change(rows`update finance_entries set void_reason = ${reason} where id = ${id(f)} returning id`);
   settle(`/office/finances${month}`, error, "voided");
 }
 
@@ -266,21 +300,22 @@ export async function setDuesRate(f: FormData) {
   const year = num(f, "year");
   const amount_pesewas = toPesewas(text(f, "amount"));
   if (!year || !amount_pesewas) finish("/office/finances", "check");
-  const { error } = await (await db()).from("dues_rates").upsert({ year, amount_pesewas });
+  const error = await attempt(rows`insert into dues_rates (year, amount_pesewas) values (${year}, ${amount_pesewas})
+    on conflict (year) do update set amount_pesewas = excluded.amount_pesewas`);
   settle("/office/finances", error);
 }
 
 export async function setRole(f: FormData) {
   await requireExecutive();
-  const { error } = await (await db()).from("user_roles").update({ role: text(f, "role") as Role }).eq("user_id", id(f)).select("user_id").single();
-  settle("/office/access", error?.code === "PGRST116" ? { code: "42501", message: "" } : error);
+  const error = await change(rows`update user_roles set role = ${text(f, "role")} where user_id = ${id(f)} returning user_id`, "42501");
+  settle("/office/access", error);
 }
 
 export async function setPermission(f: FormData) {
   await requireExecutive();
-  const row = { user_id: id(f), permission: text(f, "permission") as Permission };
-  const t = (await db()).from("user_permissions");
-  const { error } = f.get("grant") === "yes" ? await t.insert(row) : await t.delete().match(row);
+  const error = await (f.get("grant") === "yes"
+    ? attempt(rows`insert into user_permissions (user_id, permission) values (${id(f)}, ${text(f, "permission")})`)
+    : change(rows`delete from user_permissions where user_id = ${id(f)} and permission = ${text(f, "permission")} returning user_id`));
   settle("/office/access", error);
 }
 
@@ -288,7 +323,8 @@ export async function saveLink(f: FormData) {
   await requireExecutive();
   const name = text(f, "name");
   const url = text(f, "url");
-  const t = (await db()).from("site_links");
-  const { error } = url ? await t.upsert({ name, url, members_only: name === "whatsapp" }) : await t.delete().eq("name", name);
+  const error = await attempt(url
+    ? rows`insert into site_links (name, url, members_only) values (${name}, ${url}, ${name === "whatsapp"}) on conflict (name) do update set url = excluded.url`
+    : rows`delete from site_links where name = ${name}`);
   settle("/office/access", error);
 }

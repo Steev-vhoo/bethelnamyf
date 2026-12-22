@@ -4,21 +4,19 @@ import { Site } from "@/components/site";
 import { DateTile, Empty, Hidden, Notice, one, type Search } from "@/components/ui";
 import { longDate, today, when } from "@/lib/format";
 import { getMe } from "@/lib/session";
-import { db, must } from "@/lib/supabase";
+import type { Programme } from "@/lib/types";
+import { rows } from "@/lib/db";
 
 export const metadata = { title: "Programmes and events" };
 const KINDS = [["", "All"], ["programme", "Programmes"], ["social", "Social"], ["church", "Church and holidays"]] as const;
 
 export default async function Programmes({ searchParams }: { searchParams: Search }) {
   const wanted = one((await searchParams).kind);
-  const kind = KINDS.find(([k]) => k && k === wanted)?.[0];
-  const supabase = await db();
+  const kind = KINDS.find(([k]) => k && k === wanted)?.[0] ?? null;
   const me = await getMe();
-  let q = supabase.from("programmes").select("*").eq("published", true).gte("held_on", today()).order("held_on");
-  if (kind) q = q.eq("kind", kind);
   const [list, mine] = await Promise.all([
-    q.then(must),
-    me?.member ? supabase.from("rsvps").select("programme_id").eq("member_id", me.member.id).then(must) : [],
+    rows<Programme>`select * from programmes where published and held_on >= ${today()} and (${kind}::text is null or kind::text = ${kind}) order by held_on`,
+    me?.member ? rows<{ programme_id: string }>`select programme_id from rsvps where member_id = ${me.member.id}` : [],
   ]);
   const going = new Set(mine.map((r) => r.programme_id));
   return (
