@@ -1,0 +1,44 @@
+import { redirect } from "next/navigation";
+
+// Only the short code travels in the address, so nobody can put their own
+// words on the page by sharing a link.
+export const MESSAGES: Record<string, string> = {
+  saved: "Saved.",
+  added: "Added.",
+  approved: "Approved. They can now use the member area.",
+  declined: "Request declined.",
+  voided: "Entry voided. It stays in the records, marked with your reason.",
+  published: "Published. Everyone can see it now.",
+  hidden: "Hidden from the public site.",
+  sent: "If that email has an account, a link is on its way.",
+  password: "Your password is changed.",
+  denied: "You don’t have permission to do that.",
+  check: "Some details weren’t right. Check them and try again.",
+  duplicate: "That is already there.",
+  gone: "That has already been dealt with, or no longer exists.",
+  lastsuper: "There must always be at least one super admin. Appoint another first.",
+  login: "That email and password don’t match an account.",
+  unconfirmed: "Confirm your email first. Use the code or link we sent you.",
+  code: "That code is wrong or has expired. Ask for a new one.",
+  link: "That link has expired. Ask for a new one.",
+  weak: "Choose a password with at least 8 characters.",
+  slow: "Too many tries. Wait a few minutes and try again.",
+  adult: "Membership accounts are for people aged 18 and over.",
+  wrong: "Something went wrong and nothing was changed. Try again.",
+};
+export const GOOD = new Set(["saved", "added", "approved", "declined", "voided", "published", "hidden", "sent", "password"]);
+
+export function finish(path: string, code: string): never {
+  redirect(`${path}${path.includes("?") ? "&" : "?"}m=${code}`);
+}
+
+type DbError = { code?: string; message: string } | null;
+/** Ends a form: back to the page with a plain-language result. */
+export function settle(path: string, error: DbError, ok = "saved"): never {
+  if (!error) finish(path, ok);
+  if (error.message.includes("at least one super admin")) finish(path, "lastsuper");
+  const known: Record<string, string> = { "42501": "denied", "23514": "check", "22P02": "check", "22007": "check", "22008": "check", "23502": "check", "23505": "duplicate", P0002: "gone" };
+  const code = known[error.code ?? ""] ?? "wrong";
+  if (code === "wrong") console.error("Database error", error.code, error.message);
+  finish(path, code);
+}
