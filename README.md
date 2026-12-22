@@ -32,7 +32,7 @@ The rules live in the database (`supabase/migrations`), not only in the pages. M
 
 ## Going live
 
-1. In Vercel, add Supabase from the project's Storage tab. It fills in the environment variables.
+1. In Vercel, add Supabase from the project's Storage tab. It fills in the environment variables. Then redeploy: an existing deployment does not pick them up.
 2. Apply the database: `npx supabase link`, then `npx supabase db push`. This does not load the sample data.
 3. In Supabase, under Authentication: set the site URL, copy in the two emails from `supabase/templates`, connect an SMTP service, and keep email confirmation on with 8-character passwords.
 4. The first super admin joins through the site, then run this once in the Supabase SQL editor, with their email:
