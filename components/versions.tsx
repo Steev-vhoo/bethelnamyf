@@ -3,12 +3,13 @@
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 import type { Licensed } from "@/lib/bible";
+import { Share } from "./share";
 
 type Fums = { fums?: (...a: unknown[]) => void; fumsData?: unknown[] };
 
-/** The day's verse with a button for each version. API.Bible asks to be told each time one is shown. */
-export function Versions({ reference, all }: { reference: string; all: Licensed[] }) {
-  const [at, setAt] = useState(0);
+/** The day's verse with sharing, and a button for each version. API.Bible asks to be told each time one is shown. */
+export function Versions({ reference, all, date, site, first }: { reference: string; all: Licensed[]; date: string; site: string; first?: string }) {
+  const [at, setAt] = useState(Math.max(0, all.findIndex((x) => x.short === first)));
   const told = useRef(new Set<string>());
   const v = all[at];
   useEffect(() => {
@@ -20,7 +21,9 @@ export function Versions({ reference, all }: { reference: string; all: Licensed[
     w.fums ??= (...a) => { w.fumsData!.push(a); };
     w.fums("trackView", v.token);
   }, [v.token]);
+  const page = `/verse/${date}`, q = `?v=${v.short}`;
   return (
+    <>
     <figure>
       <Script src="https://pkg.api.bible/fumsV3.min.js" strategy="lazyOnload" />
       {all.length > 1 && (
@@ -31,5 +34,7 @@ export function Versions({ reference, all }: { reference: string; all: Licensed[
       <blockquote className={v.text.length > 150 ? "verse-long" : undefined}>{v.text}</blockquote>
       <figcaption><b>{reference} ({v.short})</b> <a href="/scripture">{v.name}®, copyright</a></figcaption>
     </figure>
+    <Share key={v.short} url={site + page + q} picture={`${page}/square${q}`} story={`${page}/story${q}`} name={`bethel-myf-verse-${date}-${v.short.toLowerCase()}`} text={`“${v.text}” ${reference} (${v.short})`} />
+    </>
   );
 }

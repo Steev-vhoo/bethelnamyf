@@ -2,14 +2,15 @@ import "server-only";
 import { passageId, withoutLabel } from "./verse";
 
 // NKJV and NIV come from API.Bible, whose terms shape this file:
-// the text is shown exactly as sent, with its notice, never put into pictures
-// or shared words, and fetched again at least every 30 days (here, every 7).
+// the text is shown exactly as sent, with its notice, and fetched again at least
+// every 30 days (here, every 7). The fellowship has written permission to put it
+// in pictures and shared words.
 const API = "https://rest.api.bible/v1";
 const WEEK = 7 * 86_400;
 
 export const VERSIONS = [
-  { short: "NKJV", name: "New King James Version", owner: "https://www.harpercollinschristian.com" },
-  { short: "NIV", name: "New International Version", owner: "https://www.biblica.com" },
+  { short: "NKJV", name: "New King James Version", owner: "https://www.harpercollinschristian.com", notice: "New King James Version®. Copyright © 1982 by Thomas Nelson. Used by permission. All rights reserved." },
+  { short: "NIV", name: "New International Version", owner: "https://www.biblica.com", notice: "New International Version® NIV®. Copyright © 1973, 1978, 1984, 2011 by Biblica, Inc.® Used by permission. All rights reserved worldwide." },
 ] as const;
 
 type Edition = { id: string; name: string; abbreviation: string; abbreviationLocal?: string; copyright?: string };

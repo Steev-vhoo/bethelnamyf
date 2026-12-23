@@ -24,7 +24,7 @@ export default async function Scripture() {
           </div>
         ))}
         <h2>King James Version (KJV)</h2>
-        <p>The pictures and shared text use the King James Version.</p>
+        <p>We show the King James Version when the others are not available.</p>
         <p>NKJV and NIV are supplied by <a href="https://api.bible">API.Bible</a>.</p>
       </section>
     </Site>
