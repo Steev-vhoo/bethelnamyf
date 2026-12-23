@@ -7,7 +7,7 @@ import { auth, canReturn, claimFirstSuperAdmin, googleSignIn, setPassword, signO
 import { rows } from "@/lib/db";
 import { readCalendar } from "@/lib/calendar";
 import { isId, toPesewas } from "@/lib/format";
-import { mailReady, sendCode } from "@/lib/mail";
+import { mailProblem, mailReady, sendCode } from "@/lib/mail";
 import { finish, settle, type DbError } from "@/lib/messages";
 import { requireExecutive, requireUser } from "@/lib/session";
 
@@ -73,11 +73,12 @@ export async function emailCode(f: FormData) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) finish(start, "check");
   if (!mailReady) finish(start, "noemail");
   if (!(await withinLimit(`code:${email}`, 5, 3600)) || !(await withinLimit(`code-from:${await from()}`, 60, 3600))) finish(start, "slow");
+  const code = await auth.api.createVerificationOTP({ body: { email, type: "sign-in" } });
   try {
-    await sendCode(email, await auth.api.createVerificationOTP({ body: { email, type: "sign-in" } }));
+    await sendCode(email, code);
   } catch (error) {
     console.error("Could not send a code:", error instanceof Error ? error.message : error);
-    finish(start, "wrong");
+    finish(start, mailProblem(error));
   }
   finish(`${start}?email=${encodeURIComponent(email)}`, "sent");
 }

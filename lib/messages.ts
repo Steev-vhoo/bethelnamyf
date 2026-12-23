@@ -24,6 +24,8 @@ export const MESSAGES: Record<string, string> = {
   noemail: "We can’t send emails yet. Please speak to a Bethel MYF executive.",
   weak: "Choose a password with at least 8 characters.",
   slow: "Too many tries. Wait a few minutes and try again.",
+  mail: "We couldn’t send the email. Wait a few minutes and try again. If it keeps happening, tell a Bethel MYF executive.",
+  mailpass: "We couldn’t send the email, because our email account refused its password. Please tell a Bethel MYF executive.",
   adult: "Membership accounts are for people aged 18 and over.",
   wrong: "Something went wrong and nothing was changed. Try again.",
 };
@@ -41,5 +43,6 @@ export function settle(path: string, error: DbError, ok = "saved"): never {
   const known: Record<string, string> = { "42501": "denied", "23514": "check", "22P02": "check", "22007": "check", "22008": "check", "23502": "check", "23505": "duplicate", P0002: "gone" };
   const code = known[error.code ?? ""] ?? "wrong";
   if (code === "wrong") console.error("Database error", error.code, error.message);
-  finish(path, code);
+  // A database error is a fixed five-character code, safe to show and useful to report.
+  finish(path, code === "wrong" && /^[0-9A-Z]{5}$/.test(error.code ?? "") ? `wrong&ref=${error.code}` : code);
 }

@@ -1,8 +1,11 @@
 import "server-only";
 import nodemailer from "nodemailer";
 
-const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, EMAIL_FROM } = process.env;
-export const mailReady = Boolean(SMTP_HOST || SMTP_USER);
+const { SMTP_HOST, SMTP_PORT, EMAIL_FROM } = process.env;
+const SMTP_USER = process.env.SMTP_USER?.trim();
+// Google shows app passwords in groups of four. The spaces are not part of it.
+const SMTP_PASS = SMTP_HOST ? process.env.SMTP_PASS : process.env.SMTP_PASS?.replace(/\s/g, "");
+export const mailReady = Boolean(SMTP_HOST || (SMTP_USER && SMTP_PASS));
 
 // Gmail unless told otherwise: then only SMTP_USER and SMTP_PASS are needed.
 const port = Number(SMTP_PORT || 465);
@@ -14,6 +17,9 @@ const post = nodemailer.createTransport({
   requireTLS: Boolean(SMTP_USER) && port !== 465,
   connectionTimeout: 10_000,
 });
+
+/** What went wrong with an email, as one of the messages people can see. */
+export const mailProblem = (error: unknown) => ((error as { code?: string })?.code === "EAUTH" ? "mailpass" : "mail");
 
 export async function sendCode(to: string, code: string) {
   await post.sendMail({

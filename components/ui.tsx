@@ -28,10 +28,12 @@ export function DateTile({ date, plain }: { date: string; plain?: boolean }) {
 }
 
 export async function Notice({ search }: { search: Search }) {
-  const code = one((await search).m);
+  const s = await search;
+  const code = one(s.m);
+  const ref = /^[0-9A-Z]{5}$/.test(one(s.ref)) ? ` (Error ${one(s.ref)})` : "";
   if (!Object.hasOwn(MESSAGES, code)) return null;
   const good = GOOD.has(code);
-  return <p className={good ? "notice" : "notice notice-bad"} role={good ? "status" : "alert"}>{MESSAGES[code]}</p>;
+  return <p className={good ? "notice" : "notice notice-bad"} role={good ? "status" : "alert"}>{MESSAGES[code]}{ref}</p>;
 }
 
 export const Field = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) => (
