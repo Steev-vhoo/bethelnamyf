@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { replyToPart, saveMyProfile, setComing, signOut } from "@/app/actions";
+import { VerseCard } from "@/components/daily-verse";
 import { Site } from "@/components/site";
 import { Check, DateTile, Empty, Hidden, Notice, PersonFields, type Search } from "@/components/ui";
 import { cedis, longDate, time, today, when } from "@/lib/format";
@@ -53,6 +54,7 @@ export default async function Member({ searchParams }: { searchParams: Search })
     <Site>
       <section className="section wrap stack">
         {head}
+        <VerseCard date={today()} />
         <div className="grid">
           {next && (
             <div className="card indigo">

@@ -35,3 +35,13 @@ export function passageId(ref: string) {
 
 /** The NIV sends "Psalm 121" (and sometimes "BOOK II") ahead of a psalm's first verse. Those are headings, not the verse. */
 export const withoutLabel = (text: string) => text.replace(/^(BOOK [IVX]+( Psalms \d+[–—-]\d+)? )?Psalm \d+ /i, "");
+
+/** "John 3:16" is in "John 3". */
+export const chapterOf = (ref: string) => ref.split(":")[0];
+
+/** Every verse in a reference: "John 3:16-17" is JHN.3.16 and JHN.3.17. */
+export function verseIds(ref: string) {
+  const [from, to = from] = passageId(ref).split("-");
+  const [book, chapter, a] = from.split("."), b = Number(to.split(".")[2]);
+  return Array.from({ length: b - Number(a) + 1 }, (_, i) => `${book}.${chapter}.${Number(a) + i}`);
+}

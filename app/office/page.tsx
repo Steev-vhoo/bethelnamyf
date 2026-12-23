@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { VerseCard } from "@/components/daily-verse";
 import { Office } from "@/components/office";
 import { DateTile, Empty, type Search } from "@/components/ui";
 import { birthday, daysUntil, longDate, today, weekday, when } from "@/lib/format";
@@ -31,6 +32,7 @@ export default async function Overview({ searchParams }: { searchParams: Search 
         <p className="card stat"><b>{stats.last_attendance}</b><span>at the last programme</span></p>
         {me.can("shop_manager") && <Link href="/office/shop" className="card stat"><b>{orders.n}</b><span>open shop {orders.n === 1 ? "order" : "orders"}</span></Link>}
       </div>
+      <VerseCard date={today()} />
       <div className="grid">
         {next ? (
           <div className="card indigo">

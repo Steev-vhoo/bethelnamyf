@@ -1,5 +1,5 @@
 import "server-only";
-import { passageId, withoutLabel } from "./verse";
+import { passageId, verseIds, withoutLabel } from "./verse";
 
 // NKJV and NIV come from API.Bible, whose terms shape this file:
 // the text is shown exactly as sent, with its notice, and fetched again at least
@@ -38,6 +38,18 @@ export async function editions() {
     const e = all.find(is);
     return e ? [{ ...v, id: e.id, copyright: e.copyright?.trim() }] : [];
   });
+}
+
+/** A piece of a chapter: text, or a tag such as a paragraph or a verse number, with more pieces inside. */
+export type Piece = { type: string; name?: string; text?: string; attrs?: { style?: string; number?: string; verseId?: string }; items?: Piece[] };
+
+/** The whole chapter a verse is from. */
+export async function chapter(ref: string, short: string) {
+  const all = await editions();
+  const e = all.find((x) => x.short === short) ?? all[0];
+  if (!e) return null;
+  const c = await ask<{ data: { content: Piece[] }; meta?: { fumsToken?: string } }>(`/bibles/${e.id}/chapters/${verseIds(ref)[0].split(".", 2).join(".")}?content-type=json`);
+  return c?.data.content.length ? { short: e.short, name: e.name, content: c.data.content, token: c.meta?.fumsToken ?? "", versions: all.map((x) => x.short) } : null;
 }
 
 /** The same verse in each licensed version. Empty when there is no key or the service is down. */

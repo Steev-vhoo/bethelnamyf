@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isVerseDay, passageId, verseOn } from "../lib/verse.ts";
+import { chapterOf, isVerseDay, passageId, verseIds, verseOn } from "../lib/verse.ts";
 
 test("a different verse every day for a year, and the same one all day", () => {
   const days = Array.from({ length: 366 }, (_, i) => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10));
@@ -19,4 +19,10 @@ test("every reference can be asked for in other versions", async () => {
   const all = (await import("../lib/verses.json", { with: { type: "json" } })).default;
   for (const v of all) assert.match(passageId(v.ref), /^[1-3A-Z]{3}\.\d+\.\d+(-[1-3A-Z]{3}\.\d+\.\d+)?$/, v.ref);
   assert.equal(passageId("1 Corinthians 13:4-5"), "1CO.13.4-1CO.13.5");
+});
+
+test("the chapter knows which verses to mark", () => {
+  assert.deepEqual(verseIds("Psalm 23:1-3"), ["PSA.23.1", "PSA.23.2", "PSA.23.3"]);
+  assert.deepEqual(verseIds("John 3:16"), ["JHN.3.16"]);
+  assert.equal(chapterOf("1 Corinthians 12:27"), "1 Corinthians 12");
 });
