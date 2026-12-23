@@ -17,3 +17,18 @@ export const isVerseDay = (date: string, today: string) =>
 /** The pictures: for posts, for a phone's status or story, and for link previews. */
 export const SHAPES = { square: [1080, 1080], story: [1080, 1920], wide: [1200, 630] } as const;
 export type Shape = keyof typeof SHAPES;
+
+const BOOKS: Record<string, string> = {
+  Genesis: "GEN", Exodus: "EXO", Numbers: "NUM", Deuteronomy: "DEU", Joshua: "JOS", Ruth: "RUT", "1 Samuel": "1SA", "2 Samuel": "2SA", "1 Chronicles": "1CH", "2 Chronicles": "2CH", Nehemiah: "NEH", Job: "JOB", Psalm: "PSA", Proverbs: "PRO", Ecclesiastes: "ECC",
+  Isaiah: "ISA", Jeremiah: "JER", Lamentations: "LAM", Ezekiel: "EZK", Daniel: "DAN", Joel: "JOL", Micah: "MIC", Nahum: "NAM", Habakkuk: "HAB", Zephaniah: "ZEP", Zechariah: "ZEC", Malachi: "MAL",
+  Matthew: "MAT", Mark: "MRK", Luke: "LUK", John: "JHN", Acts: "ACT", Romans: "ROM", "1 Corinthians": "1CO", "2 Corinthians": "2CO", Galatians: "GAL", Ephesians: "EPH", Philippians: "PHP", Colossians: "COL", "1 Thessalonians": "1TH", "2 Thessalonians": "2TH",
+  "1 Timothy": "1TI", "2 Timothy": "2TI", Titus: "TIT", Hebrews: "HEB", James: "JAS", "1 Peter": "1PE", "2 Peter": "2PE", "1 John": "1JN", "3 John": "3JN", Jude: "JUD", Revelation: "REV",
+};
+
+/** "John 3:16-17" the way API.Bible writes it: "JHN.3.16-JHN.3.17". */
+export function passageId(ref: string) {
+  const [, book, chapter, from, to] = /^(.+) (\d+):(\d+)(?:-(\d+))?$/.exec(ref) ?? [];
+  if (!BOOKS[book]) throw new Error(`Unknown reference ${ref}`);
+  const at = (v: string) => `${BOOKS[book]}.${chapter}.${v}`;
+  return to ? `${at(from)}-${at(to)}` : at(from);
+}

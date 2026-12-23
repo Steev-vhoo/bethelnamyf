@@ -65,6 +65,7 @@ export async function Site({ current, children }: { current?: string; children: 
           <p>© {today().slice(0, 4)} Bethel Society MYF</p>
           <p className="foot-motto">We work. We witness. <span>We worship.</span></p>
           <Link href="/privacy">Privacy</Link>
+          <Link href="/scripture">Bible versions</Link>
         </div>
       </footer>
     </>
