@@ -3,9 +3,9 @@ import { doStep, enterChallenge } from "@/app/actions";
 import { Art, Edge } from "@/components/art";
 import { Motion, PauseMotion } from "@/components/motion";
 import { Site } from "@/components/site";
+import { Way } from "@/components/way";
 import { Hidden, Notice, type Search } from "@/components/ui";
 import { rows } from "@/lib/db";
-import { WAYS } from "@/lib/challenges";
 import { MONTHS, longDate, today } from "@/lib/format";
 import { getMe } from "@/lib/session";
 import type { Challenge, Step } from "@/lib/types";
@@ -110,9 +110,10 @@ export default async function Challenges({ searchParams }: { searchParams: Searc
               const play = { c, steps: steps.filter((s) => s.challenge_id === c.id), marks, member: member && !choosing && !stuck, together };
               return (
                 <article key={c.id} id={`c-${c.id}`} className={`panel ${c.kind === "quiz" ? "gold" : "indigo"}`}>
-                  <p className="kind">{c.kind === "quiz" ? "Quiz" : "Reading challenge"}. {member && !choosing ? (together ? `With your team${team ? `, ${team}` : ""}` : "On your own") : WAYS[c.mode]}</p>
+                  <p className="row kind"><Way mode={c.mode} /><span>{c.kind === "quiz" ? "Quiz" : "Reading challenge"}</span></p>
                   <h2>{c.title}</h2>
                   {c.summary && <p>{c.summary}</p>}
+                  {member && !choosing && c.mode === "either" && <p><b>You’re playing {together ? "with your team" : "on your own"}{together && team && `, ${team}`}.</b></p>}
                   {c.kind === "quiz" ? <Quiz {...play} /> : <Reading {...play} />}
                   {choosing && (
                     <form action={enterChallenge} className="stack tight"><Hidden challenge={c.id} />
@@ -131,7 +132,7 @@ export default async function Challenges({ searchParams }: { searchParams: Searc
               );
             })}
           </div>
-          {coming.length > 0 && <><h2>Coming next</h2><ul className="list">{coming.map((c) => <li key={c.id}><div><h3>{c.title}</h3>{c.summary && <p>{c.summary}</p>}</div><b>Starts {longDate(c.starts_on)}</b></li>)}</ul></>}
+          {coming.length > 0 && <><h2>Coming next</h2><ul className="list">{coming.map((c) => <li key={c.id}><div className="stack tight start"><Way mode={c.mode} /><h3>{c.title}</h3>{c.summary && <p>{c.summary}</p>}</div><b>Starts {longDate(c.starts_on)}</b></li>)}</ul></>}
         </section>
         <Edge to="mist" flip />
         <section className="section mist">

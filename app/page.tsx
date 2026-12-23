@@ -10,6 +10,7 @@ import { ShowCard } from "@/components/show-card";
 import { Site } from "@/components/site";
 import { Directions, Executives, Photo, PhotoStrip, Theme, albumOf } from "@/components/society";
 import { DateTile } from "@/components/ui";
+import { Way } from "@/components/way";
 import { rows } from "@/lib/db";
 import { MONTHS, birthday, longDate, today, when } from "@/lib/format";
 import { getMe } from "@/lib/session";
@@ -150,7 +151,7 @@ export default async function Home() {
         <section className="section wrap">
           <div className="panel gold call">
             <Art of="triangle" />
-            <div className="stack start"><p className="kind">Take the challenge</p><h2 className="big">{challenge.title}</h2>{challenge.summary && <p className="lead">{challenge.summary}</p>}<Link href="/challenges" className="btn btn-dark">Join in</Link></div>
+            <div className="stack start"><p className="row kind"><Way mode={challenge.mode} /><span>Take the challenge</span></p><h2 className="big">{challenge.title}</h2>{challenge.summary && <p className="lead">{challenge.summary}</p>}<Link href="/challenges" className="btn btn-dark">Join in</Link></div>
           </div>
         </section>
       )}

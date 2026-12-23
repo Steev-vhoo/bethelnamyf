@@ -3,6 +3,7 @@ import { addQuestion, addReadings, publishChallenge, removeStep, saveChallenge, 
 import { Office } from "@/components/office";
 import { Readings } from "@/components/readings";
 import { Back, Empty, Field, Hidden, type Search } from "@/components/ui";
+import { Way } from "@/components/way";
 import { rows } from "@/lib/db";
 import { isId } from "@/lib/format";
 import { requireExecutive } from "@/lib/session";
@@ -32,7 +33,7 @@ export default async function OneChallenge({ params, searchParams }: { params: P
   return (
     <Office title={c.title} intro={c.published ? "Published. Everyone can see it." : "A draft. Only executives can see it."} current="/office/challenges" search={searchParams}
       action={<form action={publishChallenge}><Hidden challenge={id} published={c.published ? "no" : "yes"} /><button className={`btn ${c.published ? "btn-line" : ""}`}>{c.published ? "Hide" : "Publish"}</button></form>}>
-      <Back href="/office/challenges">All challenges</Back>
+      <div className="row"><Back href="/office/challenges">All challenges</Back><Way mode={c.mode} /></div>
       <div className="grid">
         <div className="card">
           <h2>{quiz ? "Questions" : "Readings"}</h2>
@@ -63,7 +64,7 @@ export default async function OneChallenge({ params, searchParams }: { params: P
           <form action={saveChallenge} className="card" key={JSON.stringify(c)}><Hidden challenge={id} />
             <h2>Details</h2>
             <Field label="Title"><input name="title" required maxLength={80} defaultValue={c.title} /></Field>
-            <Field label="Who takes part" hint="A team shares one set of answers, worth 20 points each"><select name="mode" defaultValue={c.mode}><option value="either">Members choose: alone or as a team</option><option value="solo">Each person on their own</option><option value="team">Teams only</option></select></Field>
+            <Field label="Who takes part" hint="A team shares one set of answers, worth 20 points each"><select name="mode" defaultValue={c.mode}><option value="either">Individual or team, members choose</option><option value="solo">Individual only</option><option value="team">Team only</option></select></Field>
             <Field label="Short description"><input name="summary" maxLength={300} defaultValue={c.summary ?? ""} /></Field>
             <div className="pair"><Field label="Starts"><input name="starts_on" type="date" required defaultValue={c.starts_on} /></Field><Field label="Ends" hint="Leave empty to keep it open"><input name="ends_on" type="date" defaultValue={c.ends_on ?? ""} /></Field></div>
             <button className="btn">Save</button>

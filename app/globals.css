@@ -519,3 +519,13 @@ input[type=radio] { width: 22px; min-height: 22px; height: 22px; flex: none; pad
 .section > .goods > li { flex: 0 1 calc(25% - 15px); min-width: 0; }
 @media (max-width: 900px) { .section > .goods { gap: 28px 14px; } .section > .goods > li { flex-basis: calc(50% - 7px); } }
 @media (max-width: 700px) { .home .call > .art { display: none; } }
+
+/* Individual or team: told apart by words, colour and dots */
+.way { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: var(--white); color: var(--indigo); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.way-solo { background: var(--yellow); }
+.way-team { background: var(--blue); color: var(--white); }
+.way-dots, .way-dots > span { display: flex; }
+.way-dots { gap: 6px; }
+.way-dots > span { gap: 2px; }
+.way-dots i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.way-either { background: var(--white); box-shadow: inset 0 0 0 2px var(--indigo); }
