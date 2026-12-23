@@ -198,3 +198,18 @@ thead th { color: var(--muted); font-size: 14px; font-weight: 600; }
 .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 20px; }
 .photos figure { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; }
+
+/* About MYF */
+.aims, .steps { list-style: none; margin: 0; padding: 0; counter-reset: n; }
+.aims li { counter-increment: n; display: flex; gap: 20px; align-items: baseline; padding-block: 16px; border-bottom: 1px solid var(--line); font-size: 18px; }
+.aims li::before, .steps li::before { content: counter(n); font: 800 32px/1 var(--display), sans-serif; color: var(--blue); min-width: 32px; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 32px 40px; }
+.steps li { counter-increment: n; display: flex; flex-direction: column; gap: 8px; }
+.emblem { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 32px 64px; align-items: center; }
+.emblem > img { width: min(300px, 70%); height: auto; justify-self: center; }
+.emblem dl { margin: 0; }
+.emblem dl > div { padding-block: 10px; border-bottom: 1px solid rgb(255 255 255 / .2); }
+.emblem dt { font-weight: 700; color: var(--yellow); }
+.emblem dd { margin: 0; }
+.society-next a { color: var(--yellow); font-weight: 700; min-height: 32px; display: flex; align-items: flex-end; }
+@media (max-width: 480px) { .top nav { gap: 4px 14px; } .top nav .navlink { font-size: 15px; white-space: nowrap; } .top nav .btn { padding-inline: 14px; white-space: nowrap; } }

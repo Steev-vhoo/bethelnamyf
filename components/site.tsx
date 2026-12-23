@@ -7,7 +7,7 @@ import { Logos } from "./ui";
 
 export async function Site({ current, children }: { current?: string; children: ReactNode }) {
   const [me, links] = await Promise.all([getMe(), rows<SiteLink>`select name, url from site_links`]);
-  const nav = [["/", "Home"], ["/programmes", "Programmes"], ...(me?.executive ? [["/office", "Executive area"]] : [])];
+  const nav = [["/", "Home"], ["/programmes", "Programmes"], ["/about", "About"], ...(me?.executive ? [["/office", "Executive area"]] : [])];
   return (
     <>
       <a href="#main" className="skip">Skip to the page</a>
@@ -30,6 +30,7 @@ export async function Site({ current, children }: { current?: string; children: 
           <div className="footlinks">
             <Link href="/">Home</Link>
             <Link href="/programmes">Programmes</Link>
+            <Link href="/about">About MYF</Link>
             <Link href="/privacy">Privacy</Link>
             {links.filter((l) => l.name !== "whatsapp").map((l) => <a key={l.name} href={l.url}>{l.name === "facebook" ? "Facebook" : "TikTok"}</a>)}
           </div>

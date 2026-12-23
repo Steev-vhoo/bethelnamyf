@@ -16,6 +16,7 @@ const VALUES = [
 ];
 const QUESTIONS = [
   ["Do I need an account to come?", "No. Just come along. An account lets members say they’re coming, see their parts and join the WhatsApp group."],
+  ["Who can join MYF?", "Young people of the Methodist Church Ghana, aged 18 to 35. Friends from other churches can be associate members."],
   ["Who can have an account?", "Members aged 18 and over. An admin approves each one."],
   ["How do I join?", "Press Join, confirm your email with a code and tell us who you are. We’ll do the rest."],
   ["Who can see my details?", "Your phone number is seen only by you and our executives. Your birthday is shown only if you agree, and never with your age."],
@@ -66,6 +67,7 @@ export default async function Home() {
         <div className="wrap stack centre">
           <h2 className="huge"><span>Welcome to the</span> Methodist Youth Fellowship</h2>
           <p className="lead">We are young people growing in faith, serving others and enjoying life together. Whether church is new to you or has always been home, there is a place for you here.</p>
+          <p><Link href="/about" className="btn">About MYF</Link></p>
         </div>
         <div className="corner corner-end">{corner2 ? <Photo id={corner2.id} alt={corner2.alt} /> : <Still name="bible" alt="Friends reading the Bible together" />}</div>
       </section>
@@ -82,7 +84,7 @@ export default async function Home() {
           </div>
         </section>
       )}
-      <section className="wrap values">
+      <section className="wrap values" aria-label="Our motto">
         {VALUES.map(([t, x]) => <div key={t}><h3>{t}</h3><p>{x}</p></div>)}
       </section>
 
@@ -93,7 +95,7 @@ export default async function Home() {
           <h2 className="big centre">Our societies</h2>
           <div className="societies">
             {societies.map((s) => <Link key={s.id} href={`/societies/${s.slug}`} className="society-card"><b>{s.name}</b><span>{s.circuit}</span><i>Visit</i></Link>)}
-            <div className="society-card society-next"><b>Is your society next?</b><span>Get your own page here. Speak to any Bethel MYF executive.</span></div>
+            <div className="society-card society-next"><b>Is your society next?</b><span>Get your own page here. Speak to any Bethel MYF executive.</span><Link href="/about#start">How to start a fellowship</Link></div>
           </div>
         </div>
       </section>
