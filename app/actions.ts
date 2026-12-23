@@ -382,7 +382,7 @@ const pagesFor = (f: FormData) => `/office/pages?society=${id(f, "society_id")}`
 export async function saveSociety(f: FormData) {
   await requireExecutive();
   const error = await change(rows`update societies set name = ${text(f, "name")}, circuit = ${orNull(f, "circuit")}, about = ${orNull(f, "about")},
-    meets = ${orNull(f, "meets")}, theme_year = ${num(f, "theme_year")}, theme = ${orNull(f, "theme")}, scripture = ${orNull(f, "scripture")},
+    meets = ${orNull(f, "meets")}, map_url = ${orNull(f, "map_url")}, theme_year = ${num(f, "theme_year")}, theme = ${orNull(f, "theme")}, scripture = ${orNull(f, "scripture")},
     hymn = ${orNull(f, "hymn")} where id = ${id(f, "society_id")} returning id`);
   settle(pagesFor(f), error);
 }

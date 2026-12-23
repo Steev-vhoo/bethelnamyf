@@ -1,12 +1,19 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getMe } from "@/lib/session";
-import type { SiteLink } from "@/lib/types";
+import { today } from "@/lib/format";
+import type { SiteLink, Society } from "@/lib/types";
 import { rows } from "@/lib/db";
+import { Directions } from "./society";
 import { Logos } from "./ui";
 
 export async function Site({ current, children }: { current?: string; children: ReactNode }) {
-  const [me, links] = await Promise.all([getMe(), rows<SiteLink>`select name, url from site_links`]);
+  const [me, links, [home]] = await Promise.all([
+    getMe(),
+    rows<SiteLink>`select name, url from site_links`,
+    rows<Society>`select * from societies where listed order by created_at limit 1`,
+  ]);
+  const url = (n: string) => links.find((l) => l.name === n)?.url;
   const nav = [["/", "Home"], ["/programmes", "Programmes"], ["/about", "About"], ...(me?.executive ? [["/office", "Executive area"]] : [])];
   return (
     <>
@@ -22,18 +29,38 @@ export async function Site({ current, children }: { current?: string; children: 
       </header>
       <main id="main">{children}</main>
       <footer className="foot">
-        <div className="wrap spread">
-          <div className="stack">
+        <div className="wrap foot-cols">
+          <div className="stack foot-brand">
             <Logos size={56} />
             <p className="society">The Methodist Church Ghana<br />New Aplaku Circuit<br /><span>Bethel Society MYF</span></p>
+            <p>Young people growing in faith, serving others and enjoying life together.</p>
           </div>
-          <div className="footlinks">
+          <nav aria-labelledby="foot-explore">
+            <h2 id="foot-explore">Explore</h2>
             <Link href="/">Home</Link>
             <Link href="/programmes">Programmes</Link>
             <Link href="/about">About MYF</Link>
-            <Link href="/privacy">Privacy</Link>
-            {links.filter((l) => l.name !== "whatsapp").map((l) => <a key={l.name} href={l.url}>{l.name === "facebook" ? "Facebook" : "TikTok"}</a>)}
+            {home && <Link href={`/societies/${home.slug}`}>{home.name}</Link>}
+          </nav>
+          <nav aria-labelledby="foot-involved">
+            <h2 id="foot-involved">Get involved</h2>
+            {me ? <Link href="/member">My area</Link> : <><Link href="/join">Join Bethel MYF</Link><Link href="/sign-in">Sign in</Link></>}
+            <Link href="/about#start">Start a fellowship</Link>
+            {url("facebook") && <a href={url("facebook")}>Facebook</a>}
+            {url("tiktok") && <a href={url("tiktok")}>TikTok</a>}
+            <a href={url("whatsapp") ?? "/member"}>WhatsApp group</a>
+          </nav>
+          <div className="stack start">
+            <h2>Meet with us</h2>
+            {home?.meets && <p>{home.meets}</p>}
+            <p>Bring your Bible, good vibe and a friend.</p>
+            {home && <Directions s={home} className="btn" />}
           </div>
+        </div>
+        <div className="wrap foot-end">
+          <p>© {today().slice(0, 4)} Bethel Society MYF</p>
+          <p className="foot-motto">We work. We witness. <span>We worship.</span></p>
+          <Link href="/privacy">Privacy</Link>
         </div>
       </footer>
     </>

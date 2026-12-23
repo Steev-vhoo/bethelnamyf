@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Site } from "@/components/site";
-import { Executives, Photo, PhotoStrip, Still, Theme, albumOf } from "@/components/society";
+import { Directions, Executives, Photo, PhotoStrip, Still, Theme, albumOf } from "@/components/society";
 import { rows } from "@/lib/db";
 import type { Society } from "@/lib/types";
 
@@ -26,7 +26,7 @@ export default async function SocietyPage({ params }: Props) {
           <h1 className="big">{s.name}</h1>
           {s.about && <p className="lead">{s.about}</p>}
           {s.meets && <p><b>When we meet:</b> {s.meets}</p>}
-          {s.slug === "bethel" && <div className="row"><Link href="/programmes" className="btn">See programmes</Link><Link href="/join" className="btn btn-line">Join Bethel MYF</Link></div>}
+          <div className="row">{s.slug === "bethel" && <><Link href="/programmes" className="btn">See programmes</Link><Link href="/join" className="btn btn-line">Join Bethel MYF</Link></>}<Directions s={s} /></div>
         </div>
       </div></section>
       <Theme s={s} />

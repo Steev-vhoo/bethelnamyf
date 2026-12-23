@@ -28,7 +28,7 @@ export type Entry = {
   voided_at: string | null; voided_by: string | null; void_reason: string | null;
 };
 export type Society = {
-  id: string; slug: string; name: string; circuit: string | null; about: string | null; meets: string | null;
+  id: string; slug: string; name: string; circuit: string | null; about: string | null; meets: string | null; map_url: string | null;
   theme_year: number | null; theme: string | null; scripture: string | null; hymn: string | null; listed: boolean;
 };
 export type Officer = { id: string; name: string; post: string; picture_id: string | null; position: number };

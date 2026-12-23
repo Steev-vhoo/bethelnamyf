@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Countdown } from "@/components/countdown";
 import { HeroVideo } from "@/components/hero-video";
 import { Site } from "@/components/site";
-import { Executives, Photo, PhotoStrip, Still, Theme, albumOf } from "@/components/society";
+import { Directions, Executives, Photo, PhotoStrip, Still, Theme, albumOf } from "@/components/society";
 import { DateTile } from "@/components/ui";
 import { rows } from "@/lib/db";
 import { MONTHS, birthday, longDate, tileParts, today, when } from "@/lib/format";
@@ -45,7 +45,7 @@ export default async function Home() {
         <div className="hero-in">
           <div className="hero-text">
             <h1>We work.<br />We witness.<br /><span>We worship.</span></h1>
-            <p>Methodist Youth Fellowship. Bring your Bible and a friend.</p>
+            <p>Bring your Bible, good vibe and a friend.</p>
             <div className="row">
               <Link href="/programmes" className="btn">See programmes</Link>
               {!me && <Link href="/join" className="btn btn-white">Join Bethel MYF</Link>}
@@ -80,7 +80,7 @@ export default async function Home() {
             <h2 className="big">{first.name}</h2>
             {first.about && <p className="lead">{first.about}</p>}
             {first.meets && <p><b>When we meet:</b> {first.meets}</p>}
-            <Link href={`/societies/${first.slug}`} className="btn">About {first.name}</Link>
+            <div className="row"><Link href={`/societies/${first.slug}`} className="btn">About {first.name}</Link><Directions s={first} /></div>
           </div>
         </section>
       )}

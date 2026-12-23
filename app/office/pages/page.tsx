@@ -30,6 +30,7 @@ export default async function Pages({ searchParams }: { searchParams: Search }) 
           <div className="pair"><Field label="Name"><input name="name" required maxLength={80} defaultValue={s.name} /></Field><Field label="Circuit"><input name="circuit" maxLength={80} defaultValue={s.circuit ?? ""} /></Field></div>
           <Field label="About us"><textarea name="about" rows={5} maxLength={1200} defaultValue={s.about ?? ""} /></Field>
           <Field label="When and where you meet"><input name="meets" maxLength={160} defaultValue={s.meets ?? ""} /></Field>
+          <Field label="Map link" hint="From Google Maps: Share, then Copy link"><input name="map_url" type="url" pattern="https://.*" maxLength={500} defaultValue={s.map_url ?? ""} /></Field>
           <div className="pair"><Field label="Theme"><input name="theme" maxLength={160} defaultValue={s.theme ?? ""} /></Field><Field label="Year"><input name="theme_year" type="number" min={2000} max={2100} defaultValue={s.theme_year ?? ""} /></Field></div>
           <div className="pair"><Field label="Scripture"><input name="scripture" maxLength={300} defaultValue={s.scripture ?? ""} /></Field><Field label="Theme hymn"><input name="hymn" maxLength={120} defaultValue={s.hymn ?? ""} /></Field></div>
           <p className="muted small">The theme shows once it is filled in.</p>
