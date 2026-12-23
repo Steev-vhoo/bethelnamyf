@@ -1,0 +1,47 @@
+"use client";
+
+import { useRef, useState, useSyncExternalStore } from "react";
+
+const never = () => () => {};
+const canShare = () => typeof navigator !== "undefined" && "share" in navigator;
+
+/** Buttons to pass the verse on. Phones open their own share list, with the picture attached. */
+export function Share({ url, picture, story, name, text }: { url: string; picture: string; story: string; name: string; text: string }) {
+  const phone = useSyncExternalStore(never, canShare, () => false);
+  const [note, setNote] = useState("");
+  const file = useRef<Promise<File> | null>(null);
+  // Fetched as the finger comes down, because some phones allow sharing only straight after a tap.
+  const ready = () => (file.current ??= fetch(picture).then(async (r) => {
+    if (!r.ok) throw new Error("No picture");
+    return new File([await r.blob()], `${name}.png`, { type: "image/png" });
+  }));
+  const share = async () => {
+    const words = { title: "Verse for the day", text: `${text}\n${url}` };
+    try {
+      const files = await ready().then((f) => [f], () => { file.current = null; return []; });
+      await navigator.share(files.length && navigator.canShare?.({ files }) ? { ...words, files } : words);
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") setNote("That didn’t open. Download the picture and share it from your photos.");
+    }
+  };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(`${text}\n${url}`); setNote("Copied."); } catch { setNote("Your browser didn’t allow copying."); }
+  };
+  const q = encodeURIComponent;
+  return (
+    <div className="share">
+      <div className="row">
+        {phone && <button type="button" className="btn" onPointerDown={() => { ready().catch(() => { file.current = null; }); }} onClick={share}>Share</button>}
+        <a className={phone ? "btn btn-white" : "btn"} href={picture} download={`${name}.png`}>Download picture</a>
+        <a className="btn btn-white" href={story} download={`${name}-status.png`}>Download for status</a>
+      </div>
+      <p className="row share-links">
+        <a href={`https://wa.me/?text=${q(`${text}\n${url}`)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        <a href={`https://www.facebook.com/sharer/sharer.php?u=${q(url)}`} target="_blank" rel="noopener noreferrer">Facebook</a>
+        <a href={`https://twitter.com/intent/tweet?text=${q(text)}&url=${q(url)}`} target="_blank" rel="noopener noreferrer">X</a>
+        <button type="button" onClick={copy}>Copy the verse</button>
+      </p>
+      <p role="status" className="small">{note}</p>
+    </div>
+  );
+}

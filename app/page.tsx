@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Art, Edge, Ribbon, type Drawing } from "@/components/art";
 import { Clip } from "@/components/clip";
 import { Countdown } from "@/components/countdown";
+import { DailyVerse } from "@/components/daily-verse";
 import { Goods } from "@/components/goods";
 import { HeroVideo } from "@/components/hero-video";
 import { Motion } from "@/components/motion";
@@ -104,6 +105,9 @@ export default async function Home() {
       <section className="wrap values" aria-label="Our motto">
         {VALUES.map(([t, x, art]) => <div key={t}><Art of={art} /><h3>{t}</h3><p>{x}</p></div>)}
       </section>
+
+      <Edge to="blue" />
+      <DailyVerse date={today()} />
 
       {first?.theme && <><Edge to="yellow" /><Theme s={first} /></>}
 

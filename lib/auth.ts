@@ -6,16 +6,16 @@ import { emailOTP } from "better-auth/plugins";
 import { headers } from "next/headers";
 import { cache } from "react";
 import { pool } from "./pool";
+import { siteUrl } from "./site-url";
 
 const e = process.env;
-const site = e.SITE_URL || (e.VERCEL_PROJECT_PRODUCTION_URL ? `https://${e.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
 
 export const googleSignIn = Boolean(e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET);
 
 // Sign-in. An email is always proved with a code before the account exists, so
 // nobody can set a password on someone else's address.
 export const auth = betterAuth({
-  baseURL: site,
+  baseURL: siteUrl,
   // Without its own secret, one is worked out from the private database address.
   secret: e.BETTER_AUTH_SECRET || createHash("sha256").update(`bethel sign-in ${e.DATABASE_URL}`).digest("hex"),
   database: pool,
