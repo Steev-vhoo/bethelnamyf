@@ -1,5 +1,5 @@
 import "server-only";
-import { passageId } from "./verse";
+import { passageId, withoutLabel } from "./verse";
 
 // NKJV and NIV come from API.Bible, whose terms shape this file:
 // the text is shown exactly as sent, with its notice, never put into pictures
@@ -43,7 +43,7 @@ export async function editions() {
 export async function licensed(ref: string): Promise<Licensed[]> {
   const found = await Promise.all((await editions()).map(async (e) => {
     const p = await ask<Passage>(`/bibles/${e.id}/passages/${passageId(ref)}?content-type=text&include-verse-numbers=false&include-titles=false`);
-    const text = p?.data.content.replace(/\s+/g, " ").trim();
+    const text = p && withoutLabel(p.data.content.replace(/\s+/g, " ").trim());
     return text ? { short: e.short, name: e.name, text, token: p?.meta?.fumsToken ?? "" } : null;
   }));
   return found.filter((x) => x !== null);

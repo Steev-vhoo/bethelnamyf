@@ -32,3 +32,6 @@ export function passageId(ref: string) {
   const at = (v: string) => `${BOOKS[book]}.${chapter}.${v}`;
   return to ? `${at(from)}-${at(to)}` : at(from);
 }
+
+/** The NIV sends "Psalm 121" (and sometimes "BOOK II") ahead of a psalm's first verse. Those are headings, not the verse. */
+export const withoutLabel = (text: string) => text.replace(/^(BOOK [IVX]+( Psalms \d+[–—-]\d+)? )?Psalm \d+ /i, "");
