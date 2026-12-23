@@ -11,6 +11,8 @@ export const MESSAGES: Record<string, string> = {
   voided: "Entry voided. It stays in the records, marked with your reason.",
   published: "Published. Everyone can see it now.",
   publishedall: "Published. Everyone can see them now. Those marked To confirm are still drafts.",
+  photo: "That photo couldn’t be used. Choose a JPG or PNG picture.",
+  consent: "Tick the box to say the people shown have agreed.",
   hidden: "Hidden from the public site.",
   sent: "Code sent. Check your spam folder too.",
   password: "Your password is changed.",

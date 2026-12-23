@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation";
-import { addPart, assignPart, markAttendance, publishProgramme, removePart, savePlan, saveProgramme } from "@/app/actions";
+import { addPart, assignPart, markAttendance, publishProgramme, removePart, savePlan, saveProgramme, setProgrammePicture } from "@/app/actions";
 import { Office } from "@/components/office";
 import { ProgrammeFields } from "@/components/programme-fields";
 import { Check, Empty, Field, Hidden, type Search } from "@/components/ui";
 import { isId, longDate, time, weekday, when } from "@/lib/format";
 import { requireExecutive } from "@/lib/session";
-import type { Member, Part, Plan, Programme } from "@/lib/types";
+import type { Member, Part, Picture, Plan, Programme } from "@/lib/types";
 import { rows } from "@/lib/db";
 
 export const metadata = { title: "Programme" };
@@ -17,12 +17,13 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
   if (!isId(id)) notFound();
   const [p] = await rows<Programme>`select * from programmes where id = ${id}`;
   if (!p) notFound();
-  const [parts, people, here, coming, [plan]] = await Promise.all([
+  const [parts, people, here, coming, [plan], pictures] = await Promise.all([
     rows<Part>`select * from programme_parts where programme_id = ${id} order by starts_at nulls last, created_at`,
     rows<Member>`select * from members where status in ('active', 'away') order by first_name, last_name`,
     rows<{ member_id: string }>`select member_id from attendance where programme_id = ${id}`,
     rows<{ member_id: string }>`select member_id from rsvps where programme_id = ${id}`,
     rows<Plan>`select * from programme_plans where programme_id = ${id}`,
+    rows<Picture>`select id, alt from pictures where in_album order by created_at desc`,
   ]);
   const present = new Set(here.map((a) => a.member_id));
   const going = new Set(coming.map((a) => a.member_id));
@@ -77,6 +78,11 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
           <button className="btn">Save notes</button>
         </form>
       </div>
+      {pictures.length > 0 && (
+        <details className="card"><summary>Photo on the site</summary><form action={setProgrammePicture} className="form"><Hidden id={id} />
+          <Field label="Choose from the album"><select name="picture_id" defaultValue={p.picture_id ?? ""}><option value="">No photo</option>{pictures.map((x) => <option key={x.id} value={x.id}>{x.alt}</option>)}</select></Field>
+          <button className="btn">Save photo</button></form></details>
+      )}
       <details className="card"><summary>Edit details</summary><form action={saveProgramme} className="form"><Hidden id={id} /><ProgrammeFields p={p} /><button className="btn">Save details</button></form></details>
     </Office>
   );

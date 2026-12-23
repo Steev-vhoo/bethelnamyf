@@ -4,6 +4,9 @@ import { getUserId } from "./auth";
 import { runAs } from "./run-as";
 import { pool } from "./pool";
 
+/** The same as rows, always as a visitor. For answers that are cached for everyone. */
+export const publicRows = <T extends pg.QueryResultRow>(text: string, values: unknown[]) => runAs<T>(pool, null, text, values);
+
 /**
  * rows<Member>`select * from members where id = ${id}`
  * Values are sent separately from the statement, never pasted into it, and the

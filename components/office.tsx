@@ -6,7 +6,7 @@ import { Logos, Notice, type Search } from "./ui";
 export async function Office({ title, intro, action, current, search, children }: { title: string; intro?: ReactNode; action?: ReactNode; current: string; search?: Search; children: ReactNode }) {
   const me = await requireExecutive();
   const nav = [
-    ["/office", "Overview"], ["/office/members", "Members"], ["/office/programmes", "Programmes"],
+    ["/office", "Overview"], ["/office/members", "Members"], ["/office/programmes", "Programmes"], ["/office/pages", "Public pages"],
     ...(me.can("fellowship_finances") ? [["/office/finances", "Finances"]] : []),
     ...(me.admin ? [["/office/access", "Roles and access"]] : []),
   ];

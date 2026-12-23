@@ -97,6 +97,34 @@ test("planning notes are for executives only, even on a published programme", as
   await refused(as("member", "select * from programme_plans"), "member reading notes");
 });
 
+test("public pages: executives write them, super admins choose what is listed", async () => {
+  const jpeg = Buffer.concat([Buffer.from("ffd8ff", "hex"), Buffer.alloc(200)]);
+  const newOne = "insert into societies (slug, name) values ('test', 'Test Society') returning *";
+  await refused(as("member", newOne), "member adding a society");
+  await refused(as("admin", newOne), "admin adding a society");
+  const [hidden] = await as("super", newOne);
+  const [bethel] = await as("exec", "update societies set theme = 'Rooted' where slug = 'bethel' returning *");
+  assert.equal(bethel.theme, "Rooted");
+  await refused(as("exec", "update societies set listed = true where id = $1 returning *", hidden.id), "executive listing a society");
+  await refused(as("member", "update societies set theme = 'x' returning *"), "member editing a page");
+  assert.equal((await as("visitor", "select * from societies")).length, 1);
+
+  const addPic = "insert into pictures (society_id, data, alt) values ($1, $2, 'A photo') returning id";
+  await refused(as("visitor", addPic, bethel.id, jpeg), "visitor adding a photo");
+  await refused(as("member", addPic, bethel.id, jpeg), "member adding a photo");
+  await refused(as("exec", addPic, bethel.id, Buffer.from("<svg onload=alert(1)>".repeat(10))), "a file that is not a photo");
+  for (const s of [bethel, hidden]) {
+    await as("exec", addPic, s.id, jpeg);
+    await as("exec", "insert into officers (society_id, name, post) values ($1, 'Someone', 'President')", s.id);
+  }
+  assert.equal((await as("visitor", "select id from pictures")).length, 1, "photos of a hidden society stay hidden");
+  assert.equal((await as("visitor", "select id from officers")).length, 1);
+  await refused(as("member", "delete from pictures returning id"), "member removing photos");
+  const log = await as("super", "select new_row from audit_log where table_name = 'pictures'");
+  assert.equal(log.length, 2);
+  assert.ok(!("data" in log[0].new_row), "the log leaves out the picture itself");
+});
+
 test("a member replies to their own part only", async () => {
   const [part] = await as("member", "select * from programme_parts");
   await as("member", "select reply_to_part($1, true)", part.id);

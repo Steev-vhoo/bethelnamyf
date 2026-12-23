@@ -1,24 +1,42 @@
 import Link from "next/link";
+import { Countdown } from "@/components/countdown";
 import { HeroVideo } from "@/components/hero-video";
 import { Site } from "@/components/site";
+import { Executives, Photo, PhotoStrip, Still, Theme, albumOf } from "@/components/society";
 import { DateTile } from "@/components/ui";
-import type { Programme, SiteLink, Stats } from "@/lib/types";
-import { MONTHS, birthday, today, when } from "@/lib/format";
-import { getMe } from "@/lib/session";
 import { rows } from "@/lib/db";
+import { MONTHS, birthday, longDate, tileParts, today, when } from "@/lib/format";
+import { getMe } from "@/lib/session";
+import type { Programme, SiteLink, Society, Stats } from "@/lib/types";
 
-const TONES = ["indigo", "blue", "night"];
+const VALUES = [
+  ["We work", "We serve our church and community, use our gifts and look after one another."],
+  ["We witness", "We share the love of Christ through evangelism, visits and the way we live."],
+  ["We worship", "We pray, study the Bible and praise God together, week after week."],
+];
+const QUESTIONS = [
+  ["Do I need an account to come?", "No. Just come along. An account lets members say they’re coming, see their parts and join the WhatsApp group."],
+  ["Who can have an account?", "Members aged 18 and over. An admin approves each one."],
+  ["How do I join?", "Press Join, confirm your email with a code and tell us who you are. We’ll do the rest."],
+  ["Who can see my details?", "Your phone number is seen only by you and our executives. Your birthday is shown only if you agree, and never with your age."],
+  ["Can my society be on this site?", "Yes, we’d love that. Speak to any Bethel MYF executive."],
+];
 
 export default async function Home() {
-  const [me, [{ stats }], birthdays, coming, links] = await Promise.all([
+  const [me, [{ stats }], birthdays, coming, links, societies] = await Promise.all([
     getMe(),
     rows<{ stats: Stats }>`select public_stats() as stats`,
     rows<{ first_name: string; birth_day: number; birth_month: number }>`select * from birthdays_this_month()`,
-    rows<Programme>`select * from programmes where published and kind <> 'church' and held_on >= ${today()} order by held_on limit 3`,
-    rows<SiteLink>`select name, url from site_links`,
+    rows<Programme>`select * from programmes where published and kind <> 'church' and held_on >= ${today()} order by held_on, starts_at limit 4`,
+    rows<SiteLink>`select name, url from site_links where not members_only`,
+    rows<Society>`select * from societies where listed order by created_at`,
   ]);
   const next = coming[0];
   const link = (n: string) => links.find((l) => l.name === n)?.url;
+  // Bethel, as the first society. The site's programmes and numbers are its own.
+  const first = societies[0];
+  const pictures = first ? await albumOf(first.id, 9) : [];
+  const [about, corner, corner2, ...strip] = pictures;
   return (
     <Site current="/">
       <section className="hero">
@@ -26,7 +44,7 @@ export default async function Home() {
         <div className="hero-in">
           <div className="hero-text">
             <h1>We work.<br />We witness.<br /><span>We worship.</span></h1>
-            <p>Methodist Youth Fellowship, Bethel Society. Bring your Bible and a friend.</p>
+            <p>Methodist Youth Fellowship. Bring your Bible and a friend.</p>
             <div className="row">
               <Link href="/programmes" className="btn">See programmes</Link>
               {!me && <Link href="/join" className="btn btn-white">Join Bethel MYF</Link>}
@@ -34,7 +52,7 @@ export default async function Home() {
           </div>
           {next && (
             <div className="next">
-              <b>Next programme</b>
+              <b>Next programme at Bethel</b>
               <h2>{next.title}</h2>
               <div className="row"><DateTile date={next.held_on} /><b>{when(next)}<br />{next.venue}</b></div>
               <Link href="/programmes" className="btn btn-white">I’m coming</Link>
@@ -43,8 +61,75 @@ export default async function Home() {
         </div>
       </section>
 
+      <section className="mist welcome">
+        <div className="corner">{corner ? <Photo id={corner.id} alt={corner.alt} /> : <Still name="clapping" alt="Friends clapping and singing in church" />}</div>
+        <div className="wrap stack centre">
+          <h2 className="huge"><span>Welcome to the</span> Methodist Youth Fellowship</h2>
+          <p className="lead">We are young people growing in faith, serving others and enjoying life together. Whether church is new to you or has always been home, there is a place for you here.</p>
+        </div>
+        <div className="corner corner-end">{corner2 ? <Photo id={corner2.id} alt={corner2.alt} /> : <Still name="bible" alt="Friends reading the Bible together" />}</div>
+      </section>
+
+      {first && (
+        <section className="section wrap about">
+          <div className="about-photo">{about ? <Photo id={about.id} alt={about.alt} /> : <Still name="singing" alt="Friends singing in church" />}</div>
+          <div className="stack start">
+            <p className="tag">Who we are</p>
+            <h2 className="big">{first.name}</h2>
+            {first.about && <p className="lead">{first.about}</p>}
+            {first.meets && <p><b>When we meet:</b> {first.meets}</p>}
+            <Link href={`/societies/${first.slug}`} className="btn">About {first.name}</Link>
+          </div>
+        </section>
+      )}
+      <section className="wrap values">
+        {VALUES.map(([t, x]) => <div key={t}><h3>{t}</h3><p>{x}</p></div>)}
+      </section>
+
+      {first && <Theme s={first} />}
+
+      <section className="section night" id="societies">
+        <div className="wrap stack">
+          <h2 className="big centre">Our societies</h2>
+          <div className="societies">
+            {societies.map((s) => <Link key={s.id} href={`/societies/${s.slug}`} className="society-card"><b>{s.name}</b><span>{s.circuit}</span><i>Visit</i></Link>)}
+            <div className="society-card society-next"><b>Is your society next?</b><span>Get your own page here. Speak to any Bethel MYF executive.</span></div>
+          </div>
+        </div>
+      </section>
+
       <section className="section wrap stack">
-        <h2>Our fellowship</h2>
+        <h2 className="big centre">Coming up</h2>
+        {coming.length ? (
+          <ul className="events">
+            {coming.map((p) => {
+              const t = tileParts(p.held_on);
+              return (
+                <li key={p.id}>
+                  <p className="event-date"><span>{t.month}</span><b>{t.n}</b><span>{t.day}</span></p>
+                  {p.picture_id && <Photo id={p.picture_id} alt="" className="round" />}
+                  <div className="grow stack tight"><h3>{p.title}</h3>{p.summary && <p>{p.summary}</p>}<p className="muted small">{[when(p), p.venue].filter(Boolean).join(", ")}</p></div>
+                  <Link href="/programmes" className="btn btn-line btn-small" aria-label={`I’m coming: ${p.title}, ${longDate(p.held_on)}`}>I’m coming</Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : <p className="centre">New dates will be here soon.</p>}
+        <p className="centre"><Link href="/programmes" className="btn">All programmes</Link></p>
+      </section>
+
+      {next && (
+        <section className="countdown">
+          <Still name="bible-study" alt="" />
+          <div className="wrap stack centre">
+            <h2>Until {next.title}</h2>
+            <Countdown to={`${next.held_on}T${next.starts_at ?? "00:00:00"}Z`} />
+          </div>
+        </section>
+      )}
+
+      <section className="section wrap stack">
+        <h2 className="big">Bethel in numbers</h2>
         <div className="grid grid-small">
           <p className="stat"><b>{stats.members}</b><span>{stats.members === 1 ? "member" : "members"}</span></p>
           <p className="stat"><b>{stats.joined_this_year}</b><span>joined this year</span></p>
@@ -53,22 +138,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="section mist">
-        <div className="wrap stack">
-          <div className="spread"><h2>Coming up</h2><Link href="/programmes" className="textlink">All programmes</Link></div>
-          {coming.length ? (
-            <div className="grid">
-              {coming.map((p, i) => (
-                <article key={p.id} className={`card ${TONES[i]}`}>
-                  <h3>{p.title}</h3>
-                  <p className="grow">{p.summary}</p>
-                  <div className="row"><DateTile date={p.held_on} plain={i === 2} /><b>{when(p)}<br />{p.venue}</b></div>
-                </article>
-              ))}
-            </div>
-          ) : <p>New dates will be here soon.</p>}
-        </div>
-      </section>
+      {first && <Executives s={first} />}
 
       {birthdays.length > 0 && (
         <section className="section blue">
@@ -83,16 +153,29 @@ export default async function Home() {
         </section>
       )}
 
-      <section className="section" style={{ background: "var(--yellow)" }}>
-        <div className="wrap spread">
-          <div className="stack tight"><h2>Stay close</h2><p>Follow us, or sign in to join the WhatsApp group.</p></div>
-          <div className="row">
-            {link("facebook") && <a className="btn btn-dark" href={link("facebook")}>Facebook</a>}
-            {link("tiktok") && <a className="btn btn-dark" href={link("tiktok")}>TikTok</a>}
-            <Link className="btn btn-dark" href="/member">Join on WhatsApp</Link>
+      <section className="section yellow">
+        <div className="wrap stack">
+          <h2 className="big centre">Get involved</h2>
+          <div className="grid">
+            <div className="card white"><h3>Come on Sunday</h3><p className="grow">{first?.meets ? `${first.meets}. ` : ""}Bring a Bible, and bring a friend.</p><p><Link href="/programmes" className="btn btn-dark">See programmes</Link></p></div>
+            <div className="card white"><h3>Become a member</h3><p className="grow">Say you’re coming, take a part in programmes and keep up with your dues.</p><p><Link href={me ? "/member" : "/join"} className="btn btn-dark">{me ? "My area" : "Join Bethel MYF"}</Link></p></div>
+            <div className="card white"><h3>Stay close</h3><p className="grow">Follow us, or sign in to join the WhatsApp group.</p>
+              <div className="row">
+                {link("facebook") && <a className="btn btn-dark btn-small" href={link("facebook")}>Facebook</a>}
+                {link("tiktok") && <a className="btn btn-dark btn-small" href={link("tiktok")}>TikTok</a>}
+                <Link className="btn btn-dark btn-small" href="/member">WhatsApp</Link>
+              </div>
+            </div>
           </div>
         </div>
       </section>
+
+      <section className="section wrap faq">
+        <div className="stack start"><p className="tag">Good to know</p><h2 className="big">Questions people ask</h2></div>
+        <div>{QUESTIONS.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
+      </section>
+
+      <PhotoStrip pictures={strip} />
     </Site>
   );
 }

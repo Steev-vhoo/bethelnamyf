@@ -13,6 +13,8 @@ export default function Privacy() {
         <p>Visitors see totals only. You can see your own record. Executives can see member records so they can run the fellowship. Payments are seen only by you and the people a super admin has named as finance officers.</p>
         <h2>What you choose</h2>
         <p>Your birthday appears on the home page only if you agree, with your first name, day and month. You can change your mind at any time in My area.</p>
+        <h2>Photos and executives</h2>
+        <p>Photos and the names of executives are public, so we add them only when the people shown have agreed. A photo that is taken down can take up to an hour to disappear everywhere.</p>
         <h2>Corrections and removal</h2>
         <p>You can correct your details in My area. To have a photo or your record removed, speak to any Bethel MYF executive.</p>
       </section>

@@ -374,3 +374,88 @@ export async function saveLink(f: FormData) {
     : rows`delete from site_links where name = ${name}`);
   settle("/office/access", error);
 }
+
+// Public pages -----------------------------------------------------------
+
+const pagesFor = (f: FormData) => `/office/pages?society=${id(f, "society_id")}`;
+
+export async function saveSociety(f: FormData) {
+  await requireExecutive();
+  const error = await change(rows`update societies set name = ${text(f, "name")}, circuit = ${orNull(f, "circuit")}, about = ${orNull(f, "about")},
+    meets = ${orNull(f, "meets")}, theme_year = ${num(f, "theme_year")}, theme = ${orNull(f, "theme")}, scripture = ${orNull(f, "scripture")},
+    hymn = ${orNull(f, "hymn")} where id = ${id(f, "society_id")} returning id`);
+  settle(pagesFor(f), error);
+}
+
+export async function addSociety(f: FormData) {
+  await requireExecutive();
+  const name = text(f, "name");
+  const slug = name.normalize("NFKD").toLowerCase().replace(/\bsociety\b/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+  let sid = "";
+  const error = await attempt(rows<{ id: string }>`insert into societies (slug, name, circuit) values (${slug}, ${name}, ${orNull(f, "circuit")}) returning id`
+    .then(([r]) => { sid = r.id; }));
+  if (error) settle("/office/pages", error);
+  finish(`/office/pages?society=${sid}`, "added");
+}
+
+export async function listSociety(f: FormData) {
+  await requireExecutive();
+  const listed = f.get("listed") === "yes";
+  const error = await change(rows`update societies set listed = ${listed} where id = ${id(f, "society_id")} returning id`);
+  settle(pagesFor(f), error, listed ? "published" : "hidden");
+}
+
+/** The uploaded photo, or null if none was chosen. PhotoInput has already shrunk it. */
+async function photoFrom(f: FormData) {
+  const file = f.get("photo");
+  if (!(file instanceof File) || !file.size) return null;
+  const data = Buffer.from(await file.arrayBuffer());
+  if (data.length > 1_000_000 || data.subarray(0, 3).toString("hex") !== "ffd8ff") finish(pagesFor(f), "photo");
+  return data;
+}
+
+export async function addPicture(f: FormData) {
+  await requireExecutive();
+  if (!on(f, "agreed")) finish(pagesFor(f), "consent");
+  const data = await photoFrom(f);
+  if (!data) finish(pagesFor(f), "photo");
+  const error = await attempt(rows`insert into pictures (society_id, data, alt) values (${id(f, "society_id")}, ${data}, ${text(f, "alt")})`);
+  settle(pagesFor(f), error, "added");
+}
+
+export async function removePicture(f: FormData) {
+  await requireExecutive();
+  const error = await change(rows`delete from pictures where id = ${id(f)} returning id`);
+  settle(pagesFor(f), error);
+}
+
+export async function addOfficer(f: FormData) {
+  await requireExecutive();
+  if (!on(f, "agreed")) finish(pagesFor(f), "consent");
+  const sid = id(f, "society_id");
+  const data = await photoFrom(f);
+  const error = await attempt(rows`
+    with photo as (
+      insert into pictures (society_id, data, alt, in_album) select ${sid}, ${data}::bytea, ${text(f, "name")}, false where ${data}::bytea is not null returning id
+    )
+    insert into officers (society_id, name, post, position, picture_id)
+    values (${sid}, ${text(f, "name")}, ${text(f, "post")}, ${num(f, "position") ?? 99}, (select id from photo))`);
+  settle(pagesFor(f), error, "added");
+}
+
+export async function removeOfficer(f: FormData) {
+  await requireExecutive();
+  // Their photo goes too: it was added only for this.
+  const error = await change(rows`
+    with gone as (delete from officers where id = ${id(f)} returning id, picture_id),
+      photo as (delete from pictures where id in (select picture_id from gone) and not in_album returning id)
+    select id from gone`);
+  settle(pagesFor(f), error);
+}
+
+export async function setProgrammePicture(f: FormData) {
+  await requireExecutive();
+  const pid = id(f);
+  const error = await change(rows`update programmes set picture_id = ${orNull(f, "picture_id")} where id = ${pid} returning id`);
+  settle(`/office/programmes/${pid}`, error);
+}

@@ -11,7 +11,7 @@ export type Member = {
 };
 export type Programme = {
   id: string; title: string; summary: string | null; kind: "programme" | "social" | "church"; held_on: string;
-  starts_at: string | null; time_note: string | null; venue: string | null; published: boolean; created_at: string;
+  starts_at: string | null; time_note: string | null; venue: string | null; published: boolean; picture_id: string | null; created_at: string;
 };
 /** The private side of a programme. Executives only. */
 export type Plan = {
@@ -27,5 +27,12 @@ export type Entry = {
   dues_member_id: string | null; dues_year: number | null; recorded_by: string; recorded_at: string;
   voided_at: string | null; voided_by: string | null; void_reason: string | null;
 };
+export type Society = {
+  id: string; slug: string; name: string; circuit: string | null; about: string | null; meets: string | null;
+  theme_year: number | null; theme: string | null; scripture: string | null; hymn: string | null; listed: boolean;
+};
+export type Officer = { id: string; name: string; post: string; picture_id: string | null; position: number };
+/** A picture without its data, which only app/photo sends. */
+export type Picture = { id: string; alt: string };
 export type SiteLink = { name: string; url: string };
 export type Stats = { members: number; joined_this_year: number; programmes_this_year: number; last_attendance: number };
