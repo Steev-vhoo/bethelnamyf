@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 export const MESSAGES: Record<string, string> = {
   saved: "Saved.",
   added: "Added.",
+  imported: "The calendar is in. Check it below.",
   approved: "Approved. They can now use the member area.",
   declined: "Request declined.",
   voided: "Entry voided. It stays in the records, marked with your reason.",
@@ -26,7 +27,7 @@ export const MESSAGES: Record<string, string> = {
   adult: "Membership accounts are for people aged 18 and over.",
   wrong: "Something went wrong and nothing was changed. Try again.",
 };
-export const GOOD = new Set(["saved", "added", "approved", "declined", "voided", "published", "hidden", "sent", "password"]);
+export const GOOD = new Set(["saved", "added", "imported", "approved", "declined", "voided", "published", "hidden", "sent", "password"]);
 
 export function finish(path: string, code: string): never {
   redirect(`${path}${path.includes("?") ? "&" : "?"}m=${code}`);

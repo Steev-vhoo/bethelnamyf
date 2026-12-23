@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth, canReturn, claimFirstSuperAdmin, googleSignIn, setPassword, signOutEverywhere, withinLimit } from "@/lib/auth";
 import { rows } from "@/lib/db";
+import { readCalendar } from "@/lib/calendar";
 import { isId, toPesewas } from "@/lib/format";
 import { mailReady, sendCode } from "@/lib/mail";
 import { finish, settle, type DbError } from "@/lib/messages";
@@ -232,6 +233,41 @@ export async function saveProgramme(f: FormData) {
   const error = await change(rows`update programmes set title = ${p.title}, summary = ${p.summary}, kind = ${p.kind}, held_on = ${p.held_on},
     starts_at = ${p.starts_at}, time_note = ${p.time_note}, venue = ${p.venue} where id = ${pid} returning id`);
   settle(`/office/programmes/${pid}`, error);
+}
+
+export async function savePlan(f: FormData) {
+  await requireExecutive();
+  const pid = id(f);
+  const error = await attempt(rows`insert into programme_plans (programme_id, lead, goal, partner, nearby, church_support, to_confirm, notes)
+    values (${pid}, ${orNull(f, "lead")}, ${orNull(f, "goal")}, ${orNull(f, "partner")}, ${orNull(f, "nearby")},
+      ${on(f, "church_support")}, ${on(f, "to_confirm")}, ${orNull(f, "notes")})
+    on conflict (programme_id) do update set lead = excluded.lead, goal = excluded.goal, partner = excluded.partner, nearby = excluded.nearby,
+      church_support = excluded.church_support, to_confirm = excluded.to_confirm, notes = excluded.notes`);
+  settle(`/office/programmes/${pid}`, error);
+}
+
+// One statement, so either the whole calendar goes in or none of it does.
+export async function importCalendar(f: FormData) {
+  await requireExecutive();
+  const back = "/office/programmes/import";
+  const year = num(f, "year");
+  if (!year) finish(back, "check");
+  const found = readCalendar(text(f, "file"), year);
+  if (!found.rows.length || found.problems.length) finish(back, "check");
+  const error = await attempt(rows`
+    with given as (
+      select gen_random_uuid() as id, g.* from jsonb_to_recordset(${JSON.stringify(found.rows)}::jsonb) as g(
+        title text, summary text, held_on date, starts_at time, time_note text, venue text,
+        lead text, goal text, partner text, nearby text, church_support boolean, to_confirm boolean, notes text)
+      where not exists (select 1 from programmes p where p.held_on = g.held_on and lower(p.title) = lower(g.title))
+    ), added as (
+      insert into programmes (id, title, summary, held_on, starts_at, time_note, venue, published)
+      select id, title, summary, held_on, starts_at, time_note, venue, ${on(f, "publish")} and not to_confirm from given
+    )
+    insert into programme_plans (programme_id, lead, goal, partner, nearby, church_support, to_confirm, notes)
+    select id, lead, goal, partner, nearby, church_support, to_confirm, notes from given`);
+  if (error) settle(back, error);
+  finish("/office/programmes", "imported");
 }
 
 export async function publishProgramme(f: FormData) {

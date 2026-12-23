@@ -13,6 +13,11 @@ export type Programme = {
   id: string; title: string; summary: string | null; kind: "programme" | "social" | "church"; held_on: string;
   starts_at: string | null; time_note: string | null; venue: string | null; published: boolean; created_at: string;
 };
+/** The private side of a programme. Executives only. */
+export type Plan = {
+  programme_id: string; lead: string | null; goal: string | null; partner: string | null; nearby: string | null;
+  church_support: boolean; to_confirm: boolean; notes: string | null;
+};
 export type Part = {
   id: string; programme_id: string; starts_at: string | null; title: string; member_id: string | null;
   reply: "asked" | "confirmed" | "declined"; created_at: string;

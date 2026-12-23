@@ -88,6 +88,15 @@ test("a member cannot promote themselves or change others", async () => {
   await refused(as("member", "insert into programmes (title, held_on) values ('x', '2027-01-01') returning *"), "adding a programme");
 });
 
+test("planning notes are for executives only, even on a published programme", async () => {
+  const [p] = await as("exec", "select id from programmes where title = 'Soul Food 1'");
+  const add = "insert into programme_plans (programme_id, lead, notes) values ($1, 'Someone', 'Private') returning *";
+  await refused(as("member", add, p.id), "a member adding notes");
+  assert.equal((await as("exec", add, p.id)).length, 1);
+  await refused(as("visitor", "select * from programme_plans"), "visitor reading notes");
+  await refused(as("member", "select * from programme_plans"), "member reading notes");
+});
+
 test("a member replies to their own part only", async () => {
   const [part] = await as("member", "select * from programme_parts");
   await as("member", "select reply_to_part($1, true)", part.id);

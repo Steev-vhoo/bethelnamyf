@@ -33,6 +33,10 @@ The rules live in the database (`db/migrations`), not only in the pages. Money a
 
 To change the database, add a new numbered file to `db/migrations`. Never edit one that has already run on the live site.
 
+## The yearly calendar
+
+Executives add a whole year at once: Executive area, Programmes, Import a calendar. It takes the calendar Sheet saved as CSV. Real names and notes belong in the database, never in this repository.
+
 ## Going live
 
 1. In Vercel, add Neon from the project's Storage tab, connected to Production, with no custom prefix.

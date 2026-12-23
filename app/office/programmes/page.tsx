@@ -12,16 +12,17 @@ export const metadata = { title: "Programmes" };
 
 export default async function OfficeProgrammes({ searchParams }: { searchParams: Search }) {
   await requireExecutive();
-  const all = await rows<Programme & { attended: number }>`
-    select p.*, (select count(*) from attendance a where a.programme_id = p.id) as attended from programmes p order by held_on`;
+  const all = await rows<Programme & { attended: number; lead: string | null; to_confirm: boolean | null }>`
+    select p.*, x.lead, x.to_confirm, (select count(*) from attendance a where a.programme_id = p.id) as attended 
+    from programmes p left join programme_plans x on x.programme_id = p.id order by held_on`;
   const coming = all.filter((p) => p.held_on >= today());
   const past = all.filter((p) => p.held_on < today()).reverse();
   return (
-    <Office title="Programmes" current="/office/programmes" search={searchParams}>
+    <Office title="Programmes" current="/office/programmes" search={searchParams} action={<Link href="/office/programmes/import" className="btn btn-line">Import a calendar</Link>}>
       <div className="card">
         <h2>Coming up</h2>
         {coming.length ? <ul className="list">{coming.map((p) => (
-          <li key={p.id}><DateTile date={p.held_on} /><div className="grow"><h3><Link href={`/office/programmes/${p.id}`}>{p.title}</Link></h3><p className="muted">{[when(p), p.venue].filter(Boolean).join(", ")}</p></div><span className={`badge ${p.published ? "" : "badge-wait"}`}>{p.published ? "Published" : "Draft"}</span></li>
+          <li key={p.id}><DateTile date={p.held_on} /><div className="grow"><h3><Link href={`/office/programmes/${p.id}`}>{p.title}</Link></h3><p className="muted">{[when(p), p.venue].filter(Boolean).join(", ")}{p.lead && `. Led by ${p.lead}`}</p></div>{p.to_confirm && <span className="badge badge-wait">To confirm</span>}<span className={`badge ${p.published ? "" : "badge-wait"}`}>{p.published ? "Published" : "Draft"}</span></li>
         ))}</ul> : <Empty>Nothing planned yet.</Empty>}
       </div>
       <details className="card"><summary>Add a programme</summary><form action={addProgramme} className="form"><ProgrammeFields /><button className="btn">Add as a draft</button></form></details>
