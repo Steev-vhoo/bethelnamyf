@@ -16,7 +16,7 @@ export default function Privacy() {
         <h2>Shop orders</h2>
         <p>When you order, we keep your name, phone number and what you bought, so we can hand it over and keep honest accounts. Only the shop managers and super admins see your details. Your order page shows what you bought, but never your name or number.</p>
         <h2>Challenges</h2>
-        <p>The points table shows teams, never people. Only you see your own points and quiz answers. If you take a challenge as a team, your teammates see the team’s answers. Executives see how many people answered and how many were right. When you write what you learned from a reading, only you and the executives can read it.</p>
+        <p>The points table shows teams, never people. Only you see your own points and quiz answers. If you take a challenge as a team, your teammates see the team’s answers. Executives see how many people answered and how many were right. When you write what you learned from a reading, only you and the executives can read it. We email you when it’s reviewed, unless you turn that off in My area.</p>
         <h2>Daily scripture</h2>
         <p>API.Bible supplies the NKJV and NIV text. Each time a verse is shown, your browser tells them which one, with a random number for your device and visit. We never send them your name or account.</p>
         <h2>Photos and executives</h2>

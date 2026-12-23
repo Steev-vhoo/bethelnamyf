@@ -5,10 +5,12 @@ import { APIError } from "better-auth/api";
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { auth, canReturn, claimFirstSuperAdmin, googleSignIn, setPassword, signOutEverywhere, withinLimit } from "@/lib/auth";
 import { rows } from "@/lib/db";
 import { readCalendar } from "@/lib/calendar";
 import { isId, toPesewas, today } from "@/lib/format";
+import { tellReviewers, tellWriter } from "@/lib/lesson-mail";
 import { mailProblem, mailReady, sendCode } from "@/lib/mail";
 import { finish, settle, type DbError } from "@/lib/messages";
 import { requireExecutive, requireUser } from "@/lib/session";
@@ -152,7 +154,7 @@ export async function saveMyProfile(f: FormData) {
   const me = await requireUser();
   const d = details(f);
   const error = await change(rows`update members set first_name = ${d.first_name}, last_name = ${d.last_name}, phone = ${d.phone},
-    birth_day = ${d.birth_day}, birth_month = ${d.birth_month}, feature_birthday = ${d.feature_birthday}, photo_consent = ${d.photo_consent}
+    birth_day = ${d.birth_day}, birth_month = ${d.birth_month}, feature_birthday = ${d.feature_birthday}, photo_consent = ${d.photo_consent}, lesson_emails = ${on(f, "lesson_emails")}
     where user_id = ${me.userId} returning id`);
   settle("/member", error);
 }
@@ -593,8 +595,12 @@ export async function voidShopCost(f: FormData) {
 export async function doStep(f: FormData) {
   const me = await requireUser();
   if (!me.approved) redirect("/member");
-  const error = await attempt(rows`select do_step(${id(f, "step")}, ${num(f, "choice")}, ${text(f, "learned")})`);
+  const step = id(f, "step"), learned = text(f, "learned"), who = me.member!.id;
+  const [had] = learned ? await rows<{ status: string }>`select status from challenge_learnings where step_id = ${step} and member_id = ${who}` : [];
+  const error = await attempt(rows`select do_step(${step}, ${num(f, "choice")}, ${learned})`);
   if (error) settle("/challenges", error);
+  // New, or sent again. A change to one already waiting is not news.
+  if (learned && (!had || had.status === "again")) after(() => tellReviewers(step, who));
   refresh();
   redirect(`/challenges#c-${id(f, "challenge")}`);
 }
@@ -629,8 +635,9 @@ export async function saveChallenge(f: FormData) {
 
 export async function reviewLearning(f: FormData) {
   await requireExecutive();
-  const approve = f.get("approve") === "yes";
-  const error = await attempt(rows`select review_learning(${id(f, "step")}, ${id(f, "member")}, ${approve}, ${text(f, "seen")}, ${text(f, "note")})`);
+  const approve = f.get("approve") === "yes", step = id(f, "step"), who = id(f, "member"), note = text(f, "note");
+  const error = await attempt(rows`select review_learning(${step}, ${who}, ${approve}, ${text(f, "seen")}, ${note})`);
+  if (!error) after(() => tellWriter(step, who, approve, note));
   settle(challengeFor(f), error, approve ? "lessonok" : "lessonback");
 }
 

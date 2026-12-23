@@ -7,7 +7,7 @@ export type Status = "waiting" | "active" | "away" | "declined";
 export type Member = {
   id: string; user_id: string | null; first_name: string; last_name: string; phone: string | null;
   birth_day: number | null; birth_month: number | null; team: string | null; status: Status;
-  adult_confirmed: boolean; feature_birthday: boolean; photo_consent: boolean; joined_on: string | null; created_at: string;
+  adult_confirmed: boolean; feature_birthday: boolean; photo_consent: boolean; lesson_emails: boolean; joined_on: string | null; created_at: string;
 };
 export type Programme = {
   id: string; title: string; summary: string | null; kind: "programme" | "social" | "church"; held_on: string;
