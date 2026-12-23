@@ -10,6 +10,7 @@ export const MESSAGES: Record<string, string> = {
   declined: "Request declined.",
   voided: "Entry voided. It stays in the records, marked with your reason.",
   published: "Published. Everyone can see it now.",
+  publishedall: "Published. Everyone can see them now. Those marked To confirm are still drafts.",
   hidden: "Hidden from the public site.",
   sent: "Code sent. Check your spam folder too.",
   password: "Your password is changed.",
@@ -29,7 +30,7 @@ export const MESSAGES: Record<string, string> = {
   adult: "Membership accounts are for people aged 18 and over.",
   wrong: "Something went wrong and nothing was changed. Try again.",
 };
-export const GOOD = new Set(["saved", "added", "imported", "approved", "declined", "voided", "published", "hidden", "sent", "password"]);
+export const GOOD = new Set(["saved", "added", "imported", "approved", "declined", "voided", "published", "publishedall", "hidden", "sent", "password"]);
 
 export function finish(path: string, code: string): never {
   redirect(`${path}${path.includes("?") ? "&" : "?"}m=${code}`);

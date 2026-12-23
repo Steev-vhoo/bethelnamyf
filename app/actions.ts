@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { auth, canReturn, claimFirstSuperAdmin, googleSignIn, setPassword, signOutEverywhere, withinLimit } from "@/lib/auth";
 import { rows } from "@/lib/db";
 import { readCalendar } from "@/lib/calendar";
-import { isId, toPesewas } from "@/lib/format";
+import { isId, toPesewas, today } from "@/lib/format";
 import { mailProblem, mailReady, sendCode } from "@/lib/mail";
 import { finish, settle, type DbError } from "@/lib/messages";
 import { requireExecutive, requireUser } from "@/lib/session";
@@ -277,6 +277,15 @@ export async function publishProgramme(f: FormData) {
   const published = f.get("published") === "yes";
   const error = await change(rows`update programmes set published = ${published} where id = ${pid} returning id`);
   settle(`/office/programmes/${pid}`, error, published ? "published" : "hidden");
+}
+
+/** Publishes every coming draft that is not marked To confirm. */
+export async function publishSettled() {
+  await requireExecutive();
+  const error = await change(rows`update programmes p set published = true
+    where not published and held_on >= ${today()}
+      and not exists (select 1 from programme_plans x where x.programme_id = p.id and x.to_confirm) returning id`);
+  settle("/office/programmes", error, "publishedall");
 }
 
 export async function addPart(f: FormData) {

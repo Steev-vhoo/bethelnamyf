@@ -25,7 +25,7 @@ export default async function Overview({ searchParams }: { searchParams: Search 
   return (
     <Office title="Overview" intro={`${weekday(today())} ${longDate(today())}`} current="/office" search={searchParams}>
       <div className="grid grid-small">
-        <p className="card stat"><b>{stats.members}</b><span>members</span></p>
+        <p className="card stat"><b>{stats.members}</b><span>{stats.members === 1 ? "member" : "members"}</span></p>
         <p className="card stat"><b>{waiting.length}</b><span>waiting for approval</span></p>
         <p className="card stat"><b>{stats.last_attendance}</b><span>at the last programme</span></p>
       </div>

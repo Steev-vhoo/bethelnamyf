@@ -46,9 +46,9 @@ export default async function Home() {
       <section className="section wrap stack">
         <h2>Our fellowship</h2>
         <div className="grid grid-small">
-          <p className="stat"><b>{stats.members}</b><span>members</span></p>
+          <p className="stat"><b>{stats.members}</b><span>{stats.members === 1 ? "member" : "members"}</span></p>
           <p className="stat"><b>{stats.joined_this_year}</b><span>joined this year</span></p>
-          <p className="stat"><b>{stats.programmes_this_year}</b><span>programmes this year</span></p>
+          <p className="stat"><b>{stats.programmes_this_year}</b><span>{stats.programmes_this_year === 1 ? "programme" : "programmes"} this year</span></p>
           <p className="stat"><b>{stats.last_attendance}</b><span>members at our last programme</span></p>
         </div>
       </section>
