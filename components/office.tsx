@@ -13,7 +13,7 @@ export async function Office({ title, intro, action, current, search, children }
   return (
     <div className="office">
       <div className="side">
-        <Link href="/" className="brand"><Logos size={40} /><span>Bethel NA MYF</span></Link>
+        <Link href="/" className="brand"><Logos size={40} fold /><span>Bethel NA MYF</span></Link>
         <nav aria-label="Executive area">
           {nav.map(([href, t]) => <Link key={href} href={href} aria-current={current === href ? "page" : undefined}>{t}</Link>)}
           <Link href="/member">My area</Link>

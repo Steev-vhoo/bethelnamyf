@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { Art, Edge, Ribbon, type Drawing } from "@/components/art";
 import { Countdown } from "@/components/countdown";
 import { HeroVideo } from "@/components/hero-video";
+import { Motion } from "@/components/motion";
 import { Site } from "@/components/site";
 import { Directions, Executives, Photo, PhotoStrip, Still, Theme, albumOf } from "@/components/society";
 import { DateTile } from "@/components/ui";
@@ -9,11 +11,12 @@ import { MONTHS, birthday, longDate, tileParts, today, when } from "@/lib/format
 import { getMe } from "@/lib/session";
 import type { Programme, SiteLink, Society, Stats } from "@/lib/types";
 
-const VALUES = [
-  ["We work", "We serve our church and community, use our gifts and look after one another."],
-  ["We witness", "We share the love of Christ through evangelism, visits and the way we live."],
-  ["We worship", "We pray, study the Bible and praise God together, week after week."],
+const VALUES: [string, string, Drawing][] = [
+  ["We work", "We serve our church and community, use our gifts and look after one another.", "chain"],
+  ["We witness", "We share the love of Christ through evangelism, visits and the way we live.", "arcs"],
+  ["We worship", "We pray, study the Bible and praise God together, week after week.", "shell"],
 ];
+const DRAWN: Drawing[] = ["arcs", "shell", "triangle", "chain"];
 const QUESTIONS = [
   ["Do I need an account to come?", "No. Just come along. An account lets members say they’re coming, see their parts and join the WhatsApp group."],
   ["Who can join MYF?", "Young people of the Methodist Church Ghana, aged 18 to 35. Friends from other churches can be associate members."],
@@ -40,6 +43,8 @@ export default async function Home() {
   const [about, corner, corner2, ...strip] = pictures;
   return (
     <Site current="/">
+      <Motion />
+      <div className="home">
       <section className="hero">
         <HeroVideo />
         <div className="hero-in">
@@ -62,7 +67,9 @@ export default async function Home() {
         </div>
       </section>
 
+      <Edge to="mist" />
       <section className="mist welcome">
+        <Art of="arcs" /><Art of="arcs" />
         <div className="corner">{corner ? <Photo id={corner.id} alt={corner.alt} /> : <Still name="clapping" alt="Friends clapping and singing in church" />}</div>
         <div className="wrap stack centre">
           <h2 className="huge"><span>Welcome to the</span> Methodist Youth Fellowship</h2>
@@ -72,6 +79,7 @@ export default async function Home() {
         <div className="corner corner-end">{corner2 ? <Photo id={corner2.id} alt={corner2.alt} /> : <Still name="bible" alt="Friends reading the Bible together" />}</div>
       </section>
 
+      <Edge to="white" flip />
       {first && (
         <section className="section wrap about">
           <div className="about-photo">{about ? <Photo id={about.id} alt={about.alt} /> : <Still name="singing" alt="Friends singing in church" />}</div>
@@ -85,11 +93,12 @@ export default async function Home() {
         </section>
       )}
       <section className="wrap values" aria-label="Our motto">
-        {VALUES.map(([t, x]) => <div key={t}><h3>{t}</h3><p>{x}</p></div>)}
+        {VALUES.map(([t, x, art]) => <div key={t}><Art of={art} /><h3>{t}</h3><p>{x}</p></div>)}
       </section>
 
-      {first && <Theme s={first} />}
+      {first?.theme && <><Edge to="yellow" /><Theme s={first} /></>}
 
+      <Edge to="night" flip />
       <section className="section night" id="societies">
         <div className="wrap stack">
           <h2 className="big centre">Our societies</h2>
@@ -100,18 +109,24 @@ export default async function Home() {
         </div>
       </section>
 
+      <Ribbon />
+
       <section className="section wrap stack">
         <h2 className="big centre">Coming up</h2>
         {coming.length ? (
-          <ul className="events">
-            {coming.map((p) => {
+          <ul className="shows">
+            {coming.map((p, i) => {
               const t = tileParts(p.held_on);
               return (
                 <li key={p.id}>
-                  <p className="event-date"><span>{t.month}</span><b>{t.n}</b><span>{t.day}</span></p>
-                  {p.picture_id && <Photo id={p.picture_id} alt="" className="round" />}
-                  <div className="grow stack tight"><h3>{p.title}</h3>{p.summary && <p>{p.summary}</p>}<p className="muted small">{[when(p), p.venue].filter(Boolean).join(", ")}</p></div>
-                  <Link href="/programmes" className="btn btn-line btn-small" aria-label={`I’m coming: ${p.title}, ${longDate(p.held_on)}`}>I’m coming</Link>
+                  <div className="show-top">
+                    {p.picture_id ? <Photo id={p.picture_id} alt="" /> : <Art of={DRAWN[i]} />}
+                    <p className="show-date"><span>{t.day}</span><b>{t.n}</b><span>{t.month}</span></p>
+                  </div>
+                  <h3>{p.title}</h3>
+                  {p.summary && <p className="grow">{p.summary}</p>}
+                  <p className="small"><b>{[when(p), p.venue].filter(Boolean).join(", ")}</b></p>
+                  <Link href="/programmes" className="btn btn-small" aria-label={`I’m coming: ${p.title}, ${longDate(p.held_on)}`}>I’m coming</Link>
                 </li>
               );
             })}
@@ -120,15 +135,18 @@ export default async function Home() {
         <p className="centre"><Link href="/programmes" className="btn">All programmes</Link></p>
       </section>
 
-      {next && (
+      {next && <>
+        <Edge to="night" />
         <section className="countdown">
           <Still name="bible-study" alt="" />
+          <Art of="arcs" />
           <div className="wrap stack centre">
             <h2>Until {next.title}</h2>
             <Countdown to={`${next.held_on}T${next.starts_at ?? "00:00:00"}Z`} />
           </div>
         </section>
-      )}
+        <Edge to="white" flip />
+      </>}
 
       <section className="section wrap stack">
         <h2 className="big">Bethel in numbers</h2>
@@ -142,20 +160,23 @@ export default async function Home() {
 
       {first && <Executives s={first} />}
 
-      {birthdays.length > 0 && (
+      {birthdays.length > 0 && <>
+        <Edge to="blue" />
         <section className="section blue">
           <div className="wrap stack">
             <h2>{MONTHS[Number(today().slice(5, 7)) - 1]} birthdays</h2>
             <div className="grid grid-small centre">
               {birthdays.map((b, i) => (
-                <div key={i} className="stack tight"><span className="initial" aria-hidden="true">{b.first_name[0]}</span><h3>{b.first_name}</h3><p>{birthday(b.birth_day, b.birth_month)}</p></div>
+                <div key={i} className="stack tight party"><span className="initial" aria-hidden="true">{b.first_name[0]}</span><h3>{b.first_name}</h3><p>{birthday(b.birth_day, b.birth_month)}</p></div>
               ))}
             </div>
           </div>
         </section>
-      )}
+      </>}
 
-      <section className="section yellow">
+      <Edge to="yellow" flip />
+      <section className="section yellow involved">
+        <Art of="shell" /><Art of="chain" />
         <div className="wrap stack">
           <h2 className="big centre">Get involved</h2>
           <div className="grid">
@@ -172,12 +193,14 @@ export default async function Home() {
         </div>
       </section>
 
+      <Edge to="white" />
       <section className="section wrap faq">
         <div className="stack start"><p className="tag">Good to know</p><h2 className="big">Questions people ask</h2></div>
         <div>{QUESTIONS.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
       </section>
 
       <PhotoStrip pictures={strip} />
+      </div>
     </Site>
   );
 }

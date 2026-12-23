@@ -11,8 +11,9 @@ const LOGOS = [
   ["ydm", "Youth Development Ministry"],
   ["myf", "Methodist Youth Fellowship Ghana"],
 ];
-export const Logos = ({ size = 44 }: { size?: number }) => (
-  <span className="logos">
+/** With fold, only the MYF badge shows until someone points at it. The footer always shows all three. */
+export const Logos = ({ size = 44, fold }: { size?: number; fold?: boolean }) => (
+  <span className={fold ? "logos logos-fold" : "logos"}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
     {LOGOS.map(([f, alt]) => <img key={f} src={`/logos/${f}.png`} alt={alt} width={size} height={size} />)}
   </span>

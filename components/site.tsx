@@ -4,6 +4,7 @@ import { getMe } from "@/lib/session";
 import { today } from "@/lib/format";
 import type { SiteLink, Society } from "@/lib/types";
 import { rows } from "@/lib/db";
+import { Edge } from "./art";
 import { Directions } from "./society";
 import { Logos } from "./ui";
 
@@ -20,7 +21,7 @@ export async function Site({ current, children }: { current?: string; children: 
       <a href="#main" className="skip">Skip to the page</a>
       <header className="top">
         <div className="wrap spread">
-          <Link href="/" className="brand"><Logos /><span>Bethel NA MYF</span></Link>
+          <Link href="/" className="brand"><Logos fold /><span>Bethel NA MYF</span></Link>
           <nav aria-label="Main">
             {nav.map(([href, t]) => <Link key={href} href={href} className="navlink" aria-current={current === href ? "page" : undefined}>{t}</Link>)}
             {me ? <Link href="/member" className="btn btn-dark">My area</Link> : <Link href="/sign-in" className="btn btn-dark">Sign in</Link>}
@@ -28,6 +29,7 @@ export async function Site({ current, children }: { current?: string; children: 
         </div>
       </header>
       <main id="main">{children}</main>
+      <Edge to="yellow" flip />
       <footer className="foot">
         <div className="wrap foot-cols">
           <div className="stack foot-brand">
