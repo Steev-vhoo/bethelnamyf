@@ -25,15 +25,18 @@ export function Theme({ s }: { s: Society }) {
   );
 }
 
+/** The first letter of a name, leaving out a title such as Bro. or Sis. */
+export const initial = (name: string) => name.replace(/^(Bro|Sis|Rev|Mr|Mrs|Miss|Ms|Dr)\.?\s+/i, "")[0];
+
 export async function Executives({ s }: { s: Society }) {
   const team = await rows<Officer>`select * from officers where society_id = ${s.id} order by position, created_at`;
   if (!team.length) return null;
   return (
     <section className="section wrap stack" id="executives">
       <p className="tag">{s.name}</p>
-      <h2 className="big">Meet the executives</h2>
+      <h2 className="big centre">Meet the executives</h2>
       <ul className="team">{team.map((o) => (
-        <li key={o.id}>{o.picture_id ? <Photo id={o.picture_id} alt="" /> : <span className="noface" aria-hidden="true">{o.name.replace(/^(Bro|Sis|Rev|Mr|Mrs|Miss|Ms|Dr)\.?\s+/i, "")[0]}</span>}<b>{o.name}</b><span>{o.post}</span></li>
+        <li key={o.id}>{o.picture_id ? <Photo id={o.picture_id} alt="" /> : <span className="noface" aria-hidden="true">{initial(o.name)}</span>}<b>{o.name}</b><span>{o.post}</span></li>
       ))}</ul>
     </section>
   );

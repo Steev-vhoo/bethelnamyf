@@ -443,6 +443,24 @@ export async function addOfficer(f: FormData) {
   settle(pagesFor(f), error, "added");
 }
 
+export async function saveOfficer(f: FormData) {
+  await requireExecutive();
+  const oid = id(f), sid = id(f, "society_id");
+  const data = await photoFrom(f);
+  if (data && !on(f, "agreed")) finish(pagesFor(f), "consent");
+  // A new photo replaces the old one, which is deleted. Without one, the old photo stays.
+  const error = await change(rows`
+    with old as (select picture_id from officers where id = ${oid} and society_id = ${sid}),
+      photo as (
+        insert into pictures (society_id, data, alt, in_album) select ${sid}, ${data}::bytea, ${text(f, "name")}, false from old where ${data}::bytea is not null returning id
+      ),
+      gone as (delete from pictures where ${data}::bytea is not null and not in_album and id in (select picture_id from old) returning id)
+    update officers set name = ${text(f, "name")}, post = ${text(f, "post")}, position = ${num(f, "position") ?? 99},
+      picture_id = coalesce((select id from photo), picture_id)
+    where id = ${oid} and society_id = ${sid} returning id`);
+  settle(pagesFor(f), error);
+}
+
 export async function removeOfficer(f: FormData) {
   await requireExecutive();
   // Their photo goes too: it was added only for this.

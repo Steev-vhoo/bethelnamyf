@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { addOfficer, addPicture, addSociety, listSociety, removeOfficer, removePicture, saveSociety } from "@/app/actions";
+import { addOfficer, addPicture, addSociety, listSociety, removeOfficer, removePicture, saveOfficer, saveSociety } from "@/app/actions";
 import { Office } from "@/components/office";
 import { PhotoInput } from "@/components/photo-input";
-import { Photo } from "@/components/society";
+import { Photo, initial } from "@/components/society";
 import { Check, Empty, Field, Hidden, one, type Search } from "@/components/ui";
 import { rows } from "@/lib/db";
 import { requireExecutive } from "@/lib/session";
@@ -39,14 +39,26 @@ export default async function Pages({ searchParams }: { searchParams: Search }) 
         <div className="card">
           <h2>Executives</h2>
           {officers.length ? <ul className="list">{officers.map((o) => (
-            <li key={o.id}><div className="row grow">{o.picture_id && <Photo id={o.picture_id} alt="" className="round" />}<div><b>{o.name}</b><p className="muted small">{o.post}</p></div></div>
-              <form action={removeOfficer}><Hidden id={o.id} society_id={s.id} /><button className="btn btn-small btn-line" aria-label={`Remove ${o.name}`}>Remove</button></form></li>
+            <li key={o.id} className="person">
+              {o.picture_id ? <Photo id={o.picture_id} alt="" className="round" /> : <span className="round noface" aria-hidden="true">{initial(o.name)}</span>}
+              <div><b>{o.name}</b><p className="muted small">{o.post}</p></div>
+              <details key={`${o.name}${o.post}${o.position}${o.picture_id}`}><summary aria-label={`Change ${o.name}`}>Change</summary>
+                <form action={saveOfficer} className="form"><Hidden id={o.id} society_id={s.id} />
+                  <div className="pair"><Field label="Name"><input name="name" required maxLength={80} defaultValue={o.name} /></Field><Field label="Post"><input name="post" required maxLength={60} defaultValue={o.post} /></Field></div>
+                  <Field label="Order" hint="1 shows first"><input name="position" type="number" min={1} max={99} defaultValue={o.position} /></Field>
+                  <Field label={o.picture_id ? "New photo" : "Photo"} hint={o.picture_id ? "Leave empty to keep this one" : undefined}><PhotoInput /></Field>
+                  <Check name="agreed">They agreed to the new photo being shown</Check>
+                  <button className="btn">Save changes</button>
+                </form>
+                <form action={removeOfficer}><Hidden id={o.id} society_id={s.id} /><button className="btn btn-small btn-line" aria-label={`Remove ${o.name}`}>Remove from the site</button></form>
+              </details>
+            </li>
           ))}</ul> : <Empty>None yet. The section shows once you add someone.</Empty>}
           <details><summary>Add an executive</summary>
             <form action={addOfficer} className="form"><Hidden society_id={s.id} />
               <div className="pair"><Field label="Name"><input name="name" required maxLength={80} /></Field><Field label="Post"><input name="post" required maxLength={60} placeholder="President" /></Field></div>
               <Field label="Order" hint="1 shows first"><input name="position" type="number" min={1} max={99} defaultValue={officers.length + 1} /></Field>
-              <Field label="Photo, if you have one"><PhotoInput /></Field>
+              <Field label="Photo, if you have one" hint="Best with their face near the middle"><PhotoInput /></Field>
               <Check name="agreed" required>They agreed to be shown on the public site</Check>
               <button className="btn">Add executive</button>
             </form>

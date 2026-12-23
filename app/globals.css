@@ -190,11 +190,19 @@ thead th { color: var(--muted); font-size: 14px; font-weight: 600; }
 .count span { font-size: 14px; font-weight: 700; }
 .count-now { font-size: 24px; font-weight: 700; color: var(--yellow); }
 
-.team { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 210px), 1fr)); gap: 24px; }
+.team { list-style: none; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 28px 24px; }
+.team li { flex: 0 1 260px; }
+@media (max-width: 640px) { .team { gap: 24px 16px; } .team li { flex-basis: calc(50% - 8px); } }
 .team li { display: flex; flex-direction: column; gap: 2px; }
-.team img, .noface { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 16px; margin-bottom: 10px; }
+.team img, .noface { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 25%; border-radius: 16px; margin-bottom: 10px; }
 .noface { display: grid; place-items: center; background: var(--slot); color: var(--indigo); font: 800 64px var(--display), sans-serif; }
 .team b { font-size: 18px; }
+/* Small round faces in the executive area */
+.round { flex: none; width: 64px; height: 64px; aspect-ratio: 1; margin: 0; border-radius: 50%; object-fit: cover; object-position: 50% 25%; }
+.round.noface { font-size: 26px; }
+.list > .person { display: grid; grid-template-columns: 64px 1fr; gap: 4px 16px; }
+.person details { grid-column: 1 / -1; }
+.person details .form { margin-bottom: 16px; }
 
 .faq { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 32px 64px; }
 .faq details { border-bottom: 1px solid var(--line); padding-block: 8px; }
@@ -420,3 +428,4 @@ thead th { color: var(--muted); font-size: 14px; font-weight: 600; }
   .month-row .month { position: sticky; top: 24px; align-self: start; margin: 0; font-size: 28px; }
   .month-row .month span { display: block; }
 }
+#executives .tag { align-self: center; }
