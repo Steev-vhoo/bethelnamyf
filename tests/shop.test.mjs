@@ -129,6 +129,8 @@ test("only a super admin changes where mobile money goes", async () => {
   assert.equal((await as("super", "update shop_settings set hold_days = 14 returning open")).length, 1);
 });
 
+const enter = (who, kind, team) => as(who, "select enter_challenge((select id from challenges where kind = $1 limit 1), $2)", kind, team);
+const teamPoints = async (t) => (await as("visitor", "select * from team_table(date_trunc('month', current_date)::date)")).find((x) => x.team === t).points;
 const steps = async (kind) => (await as("member", "select s.* from challenge_steps s join challenges c on c.id = s.challenge_id where c.kind = $1 order by position", kind));
 const mine = async () => Number((await as("member", "select my_points(date_trunc('month', current_date)::date) as p"))[0].p);
 
@@ -136,6 +138,8 @@ test("readings open day by day and count once", async () => {
   const s = await steps("reading"), had = await mine();
   await refused(as("visitor", "select do_step($1)", s[0].id), "a visitor");
   await refused(as("member", "select do_step($1)", s[4].id), "tomorrow's reading");
+  await refused(as("member", "select do_step($1)", s[3].id), "before choosing alone or team");
+  await enter("member", "reading", false);
   await as("member", "select do_step($1)", s[3].id); await as("member", "select do_step($1)", s[3].id);
   assert.equal(await mine(), had + 5);
   await refused(as("exec", "delete from challenge_steps where id = $1 returning id", s[3].id), "removing a reading somebody did", "23503");
@@ -145,6 +149,7 @@ test("quiz answers stay hidden until answered, and cannot be changed", async () 
   const [q, q2] = await steps("quiz"), had = await mine();
   assert.equal((await as("member", "select * from challenge_answers")).length, 0);
   await refused(as("visitor", "select * from challenge_answers"), "a visitor reading answers");
+  await enter("member", "quiz", false);
   await refused(as("member", "select do_step($1, 9)", q.id), "a choice that isn't there");
   await as("member", "select do_step($1, 1)", q.id); await as("member", "select do_step($1, 2)", q.id);
   assert.equal(await mine(), had, "the first answer stands");
@@ -160,4 +165,43 @@ test("the team table shows teams, never people", async () => {
   assert.deepEqual(t.map((x) => x.team).sort(), ["Asbury", "Wesley"]);
   assert.deepEqual(Object.keys(t[0]), ["team", "points"]);
   await refused(as("member", "select * from points_in(current_date)"), "a member reading everyone's points");
+});
+
+test("a team shares one set of answers, and its points go to the team", async () => {
+  const [q, q2] = await steps("quiz"), had = await teamPoints("Wesley"), own = async () => Number((await as("super", "select my_points(date_trunc('month', current_date)::date) as p"))[0].p);
+  const was = await own();
+  await refused(enter("visitor", "quiz", true), "a visitor");
+  await enter("super", "quiz", true); await enter("super2", "quiz", true);
+  await as("super", "select do_step($1, 2)", q.id);
+  await as("super2", "select do_step($1, 1)", q.id); // Too late: the team has answered.
+  assert.deepEqual((await as("super2", "select * from my_marks()")).map((m) => [m.step_id, m.choice]), [[q.id, 2]], "teammates see it");
+  assert.equal(await teamPoints("Wesley"), had + 20);
+  assert.equal(await own(), was, "it is not anybody's own point");
+  await as("super2", "select do_step($1, 2)", q2.id);
+  assert.equal(await teamPoints("Wesley"), had + 20, "a wrong answer earns nothing");
+  assert.ok(!(await as("admin", "select * from my_marks()")).some((m) => m.step_id === q.id), "another team does not see it");
+});
+
+test("nobody sees the team's answers and then scores alone", async () => {
+  assert.equal((await as("exec", "select * from my_marks()")).length, 0, "nothing shows before choosing");
+  await enter("super", "quiz", false); // Ignored: they chose the team.
+  const [, , q3] = await steps("quiz"), mark = () => as("super", "select * from my_marks()");
+  await as("super", "select do_step($1, 3)", q3.id);
+  assert.equal((await pool.query("select 1 from challenge_marks m join members p on p.id = m.member_id where p.user_id = $1", [ids.super])).rowCount, 0);
+  assert.ok((await mark()).length === 3);
+  await refused(as("member", "select * from challenge_team_marks"), "reading every team's answers");
+  await refused(as("member", "insert into challenge_entries select id, my_member_id(), true from challenges"), "writing a choice directly");
+});
+
+test("a team is needed to play as one, and the way in is fixed once people start", async () => {
+  await pool.query("update members set team = null where user_id = $1", [ids.finance]);
+  await refused(enter("finance", "quiz", true), "no team", "MYF05");
+  await enter("finance", "quiz", false);
+  await pool.query("update members set team = 'Asbury' where user_id = $1", [ids.finance]);
+  await refused(as("exec", "update challenges set mode = 'team' where kind = 'quiz' returning id"), "changing it midway", "MYF06");
+  const [c] = await as("exec", "insert into challenges (title, kind, starts_on, mode, published) values ('Teams only', 'reading', current_date, 'team', true) returning id");
+  const [s] = await as("exec", "insert into challenge_steps (challenge_id, position, title) values ($1, 1, 'Ruth 1') returning id", c.id);
+  const had = await teamPoints("Asbury");
+  await as("admin", "select do_step($1)", s.id); await as("member", "select do_step($1)", s.id);
+  assert.equal(await teamPoints("Asbury"), had + 20, "once for the team");
 });

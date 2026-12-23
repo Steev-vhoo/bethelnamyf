@@ -35,6 +35,8 @@ export const MESSAGES: Record<string, string> = {
   unpaid: "That phone number already has 5 unpaid orders. Collect or pay for those first.",
   momo: "Thank you. We’ll check the payment and mark your order as paid.",
   nosteps: "Add at least one reading or question before you publish.",
+  noteam: "You’re not in a team yet. Ask an executive to add you to one.",
+  started: "Members have already started, so who takes part can’t be changed now.",
   inuse: "Members have already done this one, so it can’t be removed. You can still change its words.",
   adult: "Membership accounts are for people aged 18 and over.",
   wrong: "Something went wrong and nothing was changed. Try again.",
@@ -50,7 +52,7 @@ export type DbError = { code?: string; message: string } | null;
 export function settle(path: string, error: DbError, ok = "saved"): never {
   if (!error) finish(path, ok);
   if (error.message.includes("at least one super admin")) finish(path, "lastsuper");
-  const known: Record<string, string> = { "42501": "denied", "23514": "check", "22P02": "check", "22007": "check", "22008": "check", "23502": "check", "23505": "duplicate", P0002: "gone", "23503": "inuse", MYF01: "stock", MYF02: "price", MYF03: "closed", MYF04: "unpaid" };
+  const known: Record<string, string> = { "42501": "denied", "23514": "check", "22P02": "check", "22007": "check", "22008": "check", "23502": "check", "23505": "duplicate", P0002: "gone", "23503": "inuse", MYF01: "stock", MYF02: "price", MYF03: "closed", MYF04: "unpaid", MYF05: "noteam", MYF06: "started" };
   const code = known[error.code ?? ""] ?? "wrong";
   if (code === "wrong") console.error("Database error", error.code, error.message);
   // A database error is a fixed five-character code, safe to show and useful to report.

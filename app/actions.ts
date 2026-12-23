@@ -599,13 +599,22 @@ export async function doStep(f: FormData) {
   redirect(`/challenges#c-${id(f, "challenge")}`);
 }
 
+export async function enterChallenge(f: FormData) {
+  const me = await requireUser();
+  if (!me.approved) redirect("/member");
+  const error = await attempt(rows`select enter_challenge(${id(f, "challenge")}, ${f.get("way") === "team"})`);
+  if (error) settle("/challenges", error);
+  refresh();
+  redirect(`/challenges#c-${id(f, "challenge")}`);
+}
+
 const lines = (f: FormData, k: string) => text(f, k).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
 export async function addChallenge(f: FormData) {
   await requireExecutive();
   const cid = randomUUID(), kind = text(f, "kind");
-  const error = await attempt(rows`insert into challenges (id, title, summary, kind, starts_on, ends_on)
-    values (${cid}, ${text(f, "title")}, ${orNull(f, "summary")}, ${kind}, ${text(f, "starts_on")}, ${orNull(f, "ends_on")})`);
+  const error = await attempt(rows`insert into challenges (id, title, summary, kind, mode, starts_on, ends_on)
+    values (${cid}, ${text(f, "title")}, ${orNull(f, "summary")}, ${kind}, ${text(f, "mode")}, ${text(f, "starts_on")}, ${orNull(f, "ends_on")})`);
   if (error) settle("/office/challenges", error);
   finish(`/office/challenges/${cid}`, "added");
 }
@@ -615,7 +624,7 @@ const challengeFor = (f: FormData) => `/office/challenges/${id(f, "challenge")}`
 export async function saveChallenge(f: FormData) {
   await requireExecutive();
   settle(challengeFor(f), await change(rows`update challenges set title = ${text(f, "title")}, summary = ${orNull(f, "summary")},
-    starts_on = ${text(f, "starts_on")}, ends_on = ${orNull(f, "ends_on")} where id = ${id(f, "challenge")} returning id`));
+    mode = ${text(f, "mode")}, starts_on = ${text(f, "starts_on")}, ends_on = ${orNull(f, "ends_on")} where id = ${id(f, "challenge")} returning id`));
 }
 
 export async function publishChallenge(f: FormData) {

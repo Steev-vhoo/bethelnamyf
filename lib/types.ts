@@ -45,7 +45,7 @@ export type Receipt = {
   created_at: string; hold_until: string; items: OrderItem[];
 };
 export type Order = Omit<Receipt, "paid" | "hold_until"> & { id: string; name: string; phone: string; paid_at: string | null };
-export type Challenge = { id: string; title: string; summary: string | null; kind: "reading" | "quiz"; starts_on: string; ends_on: string | null; published: boolean };
+export type Challenge = { id: string; title: string; summary: string | null; kind: "reading" | "quiz"; mode: "solo" | "team" | "either"; starts_on: string; ends_on: string | null; published: boolean };
 export type Step = { id: string; challenge_id: string; position: number; title: string; choices: string[] };
 export type SiteLink = { name: string; url: string };
 export type Stats = { members: number; joined_this_year: number; programmes_this_year: number; last_attendance: number };

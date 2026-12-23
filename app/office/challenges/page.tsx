@@ -3,6 +3,7 @@ import { addChallenge } from "@/app/actions";
 import { Office } from "@/components/office";
 import { Empty, Field, type Search } from "@/components/ui";
 import { rows } from "@/lib/db";
+import { WAYS } from "@/lib/challenges";
 import { longDate, today } from "@/lib/format";
 import { requireExecutive } from "@/lib/session";
 import type { Challenge } from "@/lib/types";
@@ -17,6 +18,7 @@ export default async function OfficeChallenges({ searchParams }: { searchParams:
       <details className="card"><summary>Add a challenge</summary>
         <form action={addChallenge} className="form">
           <Field label="Type"><select name="kind"><option value="reading">Reading, one for each day</option><option value="quiz">Quiz</option></select></Field>
+          <Field label="Who takes part" hint="A team shares one set of answers, worth 20 points each"><select name="mode" defaultValue={"either"}><option value="either">Members choose: alone or as a team</option><option value="solo">Each person on their own</option><option value="team">Teams only</option></select></Field>
           <Field label="Title"><input name="title" required maxLength={80} /></Field>
           <Field label="Short description"><input name="summary" maxLength={300} /></Field>
           <div className="pair"><Field label="Starts"><input name="starts_on" type="date" required defaultValue={today()} /></Field><Field label="Ends" hint="Leave empty to keep it open"><input name="ends_on" type="date" /></Field></div>
@@ -26,7 +28,7 @@ export default async function OfficeChallenges({ searchParams }: { searchParams:
       <div className="card">
         {list.length ? <ul className="list">{list.map((c) => (
           <li key={c.id}>
-            <div className="grow"><h3>{c.title}</h3><p className="muted small">{c.kind === "quiz" ? `Quiz, ${c.steps} questions` : `Reading, ${c.steps} days`}. Starts {longDate(c.starts_on)}{c.ends_on && `, ends ${longDate(c.ends_on)}`}</p></div>
+            <div className="grow"><h3>{c.title}</h3><p className="muted small">{c.kind === "quiz" ? `Quiz, ${c.steps} questions` : `Reading, ${c.steps} days`}. {WAYS[c.mode]}. Starts {longDate(c.starts_on)}{c.ends_on && `, ends ${longDate(c.ends_on)}`}</p></div>
             <span className={`badge ${c.published ? "" : "badge-wait"}`}>{c.published ? "Published" : "Draft"}</span>
             <Link href={`/office/challenges/${c.id}`} className="btn btn-small btn-line" aria-label={`Open ${c.title}`}>Open</Link>
           </li>

@@ -24,7 +24,7 @@ export default async function OneChallenge({ params, searchParams }: { params: P
   const [[c], steps, counts] = await Promise.all([
     rows<Challenge>`select * from challenges where id = ${id}`,
     rows<Step & { correct: number | null }>`select s.*, a.correct from challenge_steps s left join challenge_answers a on a.step_id = s.id where s.challenge_id = ${id} order by s.position`,
-    rows<{ step_id: string; done: number; correct: number }>`select * from challenge_counts()`,
+    rows<{ step_id: string; done: number; teams: number; correct: number }>`select * from challenge_counts()`,
   ]);
   if (!c) notFound();
   const count = new Map(counts.map((x) => [x.step_id, x]));
@@ -41,7 +41,7 @@ export default async function OneChallenge({ params, searchParams }: { params: P
             return (
               <li key={s.id}>
                 <div className="grow"><b>{quiz ? "" : `Day ${s.position}: `}{s.title}</b>
-                  <p className="muted small">{quiz && s.correct ? `Answer: ${s.choices[s.correct - 1]}. ` : ""}{n ? `${n.done} ${n.done === 1 ? "member has" : "members have"} ${quiz ? `answered, ${n.correct} right` : "read it"}.` : quiz ? "No answers yet." : ""}</p></div>
+                  <p className="muted small">{quiz && s.correct ? `Answer: ${s.choices[s.correct - 1]}. ` : ""}{n ? `${[n.done && `${n.done} ${n.done === 1 ? "member" : "members"}`, n.teams && `${n.teams} ${n.teams === 1 ? "team" : "teams"}`].filter(Boolean).join(" and ")} ${quiz ? `answered, ${n.correct} right` : "read it"}.` : quiz ? "No answers yet." : ""}</p></div>
                 <details key={JSON.stringify(s)}><summary aria-label={`Change ${s.title}`}>Change</summary>
                   <form action={saveStep} className="form"><Hidden challenge={id} id={s.id} />
                     <Field label={quiz ? "Question" : "Reading"}><input name="title" required maxLength={200} defaultValue={s.title} /></Field>
@@ -63,6 +63,7 @@ export default async function OneChallenge({ params, searchParams }: { params: P
           <form action={saveChallenge} className="card" key={JSON.stringify(c)}><Hidden challenge={id} />
             <h2>Details</h2>
             <Field label="Title"><input name="title" required maxLength={80} defaultValue={c.title} /></Field>
+            <Field label="Who takes part" hint="A team shares one set of answers, worth 20 points each"><select name="mode" defaultValue={c.mode}><option value="either">Members choose: alone or as a team</option><option value="solo">Each person on their own</option><option value="team">Teams only</option></select></Field>
             <Field label="Short description"><input name="summary" maxLength={300} defaultValue={c.summary ?? ""} /></Field>
             <div className="pair"><Field label="Starts"><input name="starts_on" type="date" required defaultValue={c.starts_on} /></Field><Field label="Ends" hint="Leave empty to keep it open"><input name="ends_on" type="date" defaultValue={c.ends_on ?? ""} /></Field></div>
             <button className="btn">Save</button>
