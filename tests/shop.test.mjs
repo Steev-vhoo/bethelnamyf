@@ -129,6 +129,8 @@ test("only a super admin changes where mobile money goes", async () => {
   assert.equal((await as("super", "update shop_settings set hold_days = 14 returning open")).length, 1);
 });
 
+const LEARNED = "God is patient with us, so I can be patient too.";
+const review = (who, step, writer, ok, note) => as(who, "select review_learning(l.step_id, l.member_id, $3, md5(l.body), $4) from challenge_learnings l where l.step_id = $1 and l.member_id = (select id from members where user_id = $2)", step, ids[writer], ok, note ?? null);
 const enter = (who, kind, team) => as(who, "select enter_challenge((select id from challenges where kind = $1 limit 1), $2)", kind, team);
 const teamPoints = async (t) => (await as("visitor", "select * from team_table(date_trunc('month', current_date)::date)")).find((x) => x.team === t).points;
 const steps = async (kind) => (await as("member", "select s.* from challenge_steps s join challenges c on c.id = s.challenge_id where c.kind = $1 order by position", kind));
@@ -136,11 +138,13 @@ const mine = async () => Number((await as("member", "select my_points(date_trunc
 
 test("readings open day by day and count once", async () => {
   const s = await steps("reading"), had = await mine();
-  await refused(as("visitor", "select do_step($1)", s[0].id), "a visitor");
-  await refused(as("member", "select do_step($1)", s[4].id), "tomorrow's reading");
-  await refused(as("member", "select do_step($1)", s[3].id), "before choosing alone or team");
+  await refused(as("visitor", "select do_step($1, null, $2)", s[0].id, LEARNED), "a visitor");
+  await refused(as("member", "select do_step($1, null, $2)", s[4].id, LEARNED), "tomorrow's reading");
+  await refused(as("member", "select do_step($1, null, $2)", s[3].id, LEARNED), "before choosing alone or team");
   await enter("member", "reading", false);
-  await as("member", "select do_step($1)", s[3].id); await as("member", "select do_step($1)", s[3].id);
+  await as("member", "select do_step($1, null, $2)", s[3].id, LEARNED); await as("member", "select do_step($1, null, $2)", s[3].id, LEARNED);
+  assert.equal(await mine(), had, "no points before it is approved");
+  await review("exec", s[3].id, "member", true);
   assert.equal(await mine(), had + 5);
   await refused(as("exec", "delete from challenge_steps where id = $1 returning id", s[3].id), "removing a reading somebody did", "23503");
 });
@@ -202,6 +206,41 @@ test("a team is needed to play as one, and the way in is fixed once people start
   const [c] = await as("exec", "insert into challenges (title, kind, starts_on, mode, published) values ('Teams only', 'reading', current_date, 'team', true) returning id");
   const [s] = await as("exec", "insert into challenge_steps (challenge_id, position, title) values ($1, 1, 'Ruth 1') returning id", c.id);
   const had = await teamPoints("Asbury");
-  await as("admin", "select do_step($1)", s.id); await as("member", "select do_step($1)", s.id);
+  await as("admin", "select do_step($1, null, $2)", s.id, LEARNED); await as("member", "select do_step($1, null, $2)", s.id, LEARNED);
+  assert.equal((await pool.query("select 1 from challenge_learnings where step_id = $1", [s.id])).rowCount, 2, "each teammate writes their own");
+  assert.equal(await teamPoints("Asbury"), had, "nothing before a review");
+  await review("exec", s.id, "admin", true); await review("exec", s.id, "member", true);
   assert.equal(await teamPoints("Asbury"), had + 20, "once for the team");
+});
+
+test("a reading counts only with what was learned, which only its writer and executives read", async () => {
+  const day = (await steps("reading")).find((x) => x.title === "Mark 3").id, go = (words) => as("member", "select do_step($1, null, $2)", day, words);
+  for (const [w, why] of [[null, "nothing"], [" \n ".repeat(20), "only spaces"], ["Good", "one word"], ["a".repeat(2001), "far too long"]]) await refused(go(w), why, "MYF07");
+  assert.equal((await as("member", "select * from my_marks() where step_id = $1", day)).length, 0, "the day is not counted");
+  await go(LEARNED); await go(`${LEARNED} Again.`);
+  const read = (who) => as(who, "select body from challenge_learnings where step_id = $1", day);
+  assert.deepEqual(await read("member"), [{ body: `${LEARNED} Again.` }], "it can be changed");
+  assert.equal((await read("exec")).length, 1);
+  await pool.query("insert into challenge_learnings values ($1, (select id from members where user_id = $2), $3)", [day, ids.exec, LEARNED]);
+  assert.equal((await read("member")).length, 1, "another person's stays hidden");
+  await refused(as("visitor", "select * from challenge_learnings"), "a visitor");
+  await refused(as("exec", "update challenge_learnings set body = body || ' and more' returning step_id"), "changing somebody's words");
+});
+
+test("an executive or admin reviews each lesson, but never their own", async () => {
+  const day = (await steps("reading")).find((x) => x.title === "Mark 3").id, had = await mine();
+  const now = async () => (await as("member", "select status, note from challenge_learnings where step_id = $1", day))[0];
+  await refused(as("member", "select review_learning($1, my_member_id(), true, md5('x'))", day), "a member approving", "42501");
+  await refused(review("exec", day, "exec", true), "their own", "MYF08");
+  await refused(review("exec", day, "member", false, "  "), "sending back with no reason", "23514");
+  await refused(as("exec", "select review_learning($1, (select id from members where user_id = $2), true, 'old words')", day, ids.member), "words changed since", "P0002");
+  await review("admin", day, "member", false, "What will you do differently?");
+  assert.deepEqual(await now(), { status: "again", note: "What will you do differently?" });
+  assert.equal(await mine(), had);
+  await as("member", "select do_step($1, null, $2)", day, `${LEARNED} I will wait before I answer.`);
+  assert.equal((await now()).status, "waiting");
+  await review("exec", day, "member", true);
+  assert.equal(await mine(), had + 5);
+  await as("member", "select do_step($1, null, $2)", day, "Different words after it was approved.");
+  assert.equal((await as("member", "select body from challenge_learnings where step_id = $1", day))[0].body, `${LEARNED} I will wait before I answer.`, "approved words stay");
 });

@@ -11,7 +11,7 @@ export const metadata = { title: "Overview" };
 
 export default async function Overview({ searchParams }: { searchParams: Search }) {
   const me = await requireExecutive();
-  const [[{ stats }], people, [next], [orders]] = await Promise.all([
+  const [[{ stats }], people, [next], [orders], [lessons]] = await Promise.all([
     rows<{ stats: Stats }>`select public_stats() as stats`,
     rows<Member>`select * from members where status in ('active', 'waiting') order by created_at`,
     rows<Programme & { parts: number; confirmed: number; going: number }>`
@@ -20,6 +20,7 @@ export default async function Overview({ searchParams }: { searchParams: Search 
         (select count(*) from rsvps r where r.programme_id = p.id) as going
       from programmes p where kind <> 'church' and held_on >= ${today()} order by held_on limit 1`,
     rows<{ n: number }>`select count(*) as n from orders where status in ('new', 'ready')`,
+    rows<{ n: number }>`select count(*) as n from challenge_learnings where status = 'waiting'`,
   ]);
   const waiting = people.filter((p) => p.status === "waiting");
   const birthdays = people.filter((p) => p.status === "active" && p.birth_day && p.birth_month)
@@ -30,6 +31,7 @@ export default async function Overview({ searchParams }: { searchParams: Search 
         <p className="card stat"><b>{stats.members}</b><span>{stats.members === 1 ? "member" : "members"}</span></p>
         <p className="card stat"><b>{waiting.length}</b><span>waiting for approval</span></p>
         <p className="card stat"><b>{stats.last_attendance}</b><span>at the last programme</span></p>
+        {lessons.n > 0 && <Link href="/office/challenges" className="card stat"><b>{lessons.n}</b><span>{lessons.n === 1 ? "lesson" : "lessons"} to review</span></Link>}
         {me.can("shop_manager") && <Link href="/office/shop" className="card stat"><b>{orders.n}</b><span>open shop {orders.n === 1 ? "order" : "orders"}</span></Link>}
       </div>
       <VerseCard date={today()} />

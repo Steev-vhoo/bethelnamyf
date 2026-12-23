@@ -593,7 +593,7 @@ export async function voidShopCost(f: FormData) {
 export async function doStep(f: FormData) {
   const me = await requireUser();
   if (!me.approved) redirect("/member");
-  const error = await attempt(rows`select do_step(${id(f, "step")}, ${num(f, "choice")})`);
+  const error = await attempt(rows`select do_step(${id(f, "step")}, ${num(f, "choice")}, ${text(f, "learned")})`);
   if (error) settle("/challenges", error);
   refresh();
   redirect(`/challenges#c-${id(f, "challenge")}`);
@@ -625,6 +625,13 @@ export async function saveChallenge(f: FormData) {
   await requireExecutive();
   settle(challengeFor(f), await change(rows`update challenges set title = ${text(f, "title")}, summary = ${orNull(f, "summary")},
     mode = ${text(f, "mode")}, starts_on = ${text(f, "starts_on")}, ends_on = ${orNull(f, "ends_on")} where id = ${id(f, "challenge")} returning id`));
+}
+
+export async function reviewLearning(f: FormData) {
+  await requireExecutive();
+  const approve = f.get("approve") === "yes";
+  const error = await attempt(rows`select review_learning(${id(f, "step")}, ${id(f, "member")}, ${approve}, ${text(f, "seen")}, ${text(f, "note")})`);
+  settle(challengeFor(f), error, approve ? "lessonok" : "lessonback");
 }
 
 export async function publishChallenge(f: FormData) {

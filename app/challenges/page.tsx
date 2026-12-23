@@ -2,6 +2,7 @@ import Link from "next/link";
 import { doStep, enterChallenge } from "@/app/actions";
 import { Art, Edge } from "@/components/art";
 import { Motion, PauseMotion } from "@/components/motion";
+import { ReadingDays, type Lesson } from "@/components/reading-days";
 import { Site } from "@/components/site";
 import { Way } from "@/components/way";
 import { Hidden, Notice, type Search } from "@/components/ui";
@@ -18,28 +19,26 @@ const dayOf = (c: Challenge) => Math.round((Date.parse(today()) - Date.parse(c.s
 
 type Play = { c: Challenge; steps: Step[]; marks: Map<string, Mark>; member: boolean; together: boolean };
 
-function Reading({ c, steps, marks, member, together }: Play) {
+function Reading({ c, steps, marks, member, together, learned }: Play & { learned: Record<string, Lesson> }) {
   const day = dayOf(c);
-  const done = steps.filter((s) => marks.has(s.id)).length;
+  const done = steps.filter((s) => marks.has(s.id)), wrote = steps.filter((s) => learned[s.id]), back = wrote.filter((s) => learned[s.id].status === "again");
   const now = steps.find((s) => s.position === day);
-  const missed = steps.some((s) => s.position < day && !marks.has(s.id));
+  const missed = steps.some((s) => s.position < day && !learned[s.id]);
   return (
     <>
-      {now ? <p className="today">Today: <b>{now.title}</b></p> : <p className="today">{done === steps.length ? `${together ? "Your team" : "You"} finished it!` : "Every day is open now."}</p>}
-      {member && <p>{together ? "Your team has" : "You’ve"} read {done} of {steps.length}.{missed && " Missed a day? Press it to catch up."}</p>}
-      <form action={doStep} className="stack">
-        <Hidden challenge={c.id} />
-        <ol className="days">
-          {steps.map((s) => {
-            const read = marks.has(s.id), can = member && !read && s.position <= day;
-            const label = `Day ${s.position}, ${s.title}`;
-            return <li key={s.id}>{can
-              ? <button name="step" value={s.id} className={s.position === day ? "day day-now" : "day"} title={s.title} aria-label={`Mark as read: ${label}`}>{s.position}</button>
-              : <span className={read ? "day day-done" : "day day-shut"} title={s.title} role="img" aria-label={`${label}${read ? ", read" : ""}`}>{read ? "✓" : s.position}</span>}</li>;
-          })}
-        </ol>
-        {member && now && !marks.has(now.id) && <p><button name="step" value={now.id} className="btn">{together ? "We’ve" : "I’ve"} read {now.title}</button></p>}
-      </form>
+      {now ? <p className="today">Today: <b>{now.title}</b></p> : <p className="today">{done.length === steps.length ? `${together ? "Your team" : "You"} finished it!` : "Every day is open now."}</p>}
+      {member ? (
+        <>
+          <p>{together ? `Your team has read ${done.length} of ${steps.length}, and you’ve written about ${wrote.length}.` : `You’ve read ${done.length} of ${steps.length}.`} {wrote.filter((s) => learned[s.id].status === "approved").length} approved. {missed ? "Missed a day? Press it to catch up." : "Press a day to see what you wrote."}</p>
+          {back.length > 0 && <p><b>An executive sent back {back.map((s) => s.title).join(", ")}.</b> Press the day marked ! to see why.</p>}
+          <ReadingDays key={wrote.map((s) => learned[s.id].status + learned[s.id].body.length).join()} challenge={c.id} steps={steps} day={day} done={done.map((s) => s.id)} learned={learned} together={together} />
+        </>
+      ) : (
+        <>
+          <p>Read each day and write what you learned.</p>
+          <ol className="days">{steps.map((s) => <li key={s.id}><span className="day day-shut" title={s.title} role="img" aria-label={`Day ${s.position}, ${s.title}`}>{s.position}</span></li>)}</ol>
+        </>
+      )}
     </>
   );
 }
@@ -48,7 +47,7 @@ function Quiz({ c, steps, marks, member, together }: Play) {
   const next = steps.find((s) => !marks.has(s.id));
   const answered = steps.filter((s) => marks.has(s.id));
   const right = answered.filter((s) => marks.get(s.id)!.choice === marks.get(s.id)!.correct).length;
-  if (!member) return <p>{steps.length} questions, with one try at each.</p>;
+  if (!member) return <p>{steps.length} {steps.length === 1 ? "question" : "questions"}, with one try at each.</p>;
   return (
     <>
       {next ? (
@@ -74,15 +73,17 @@ export default async function Challenges({ searchParams }: { searchParams: Searc
   const me = await getMe();
   const month = today().slice(0, 7), start = `${month}-01`;
   const member = Boolean(me?.approved);
-  const [list, steps, table, mine, [points], entries] = await Promise.all([
+  const [list, steps, table, mine, [points], entries, wrote] = await Promise.all([
     rows<Challenge>`select * from challenges where published and (ends_on is null or ends_on >= ${today()}) order by starts_on desc, created_at limit 12`,
     rows<Step>`select s.* from challenge_steps s join challenges c on c.id = s.challenge_id where c.published order by s.position`,
     rows<{ team: string; points: number }>`select * from team_table(${start})`,
     member ? rows<Mark>`select * from my_marks()` : [],
     member ? rows<{ p: number }>`select my_points(${start}) as p` : [],
     member ? rows<{ challenge_id: string; as_team: boolean }>`select challenge_id, as_team from challenge_entries` : [],
+    member ? rows<Lesson>`select step_id, body, status, note from challenge_learnings where member_id = ${me!.member!.id}` : [],
   ]);
   const team = me?.member?.team?.trim();
+  const learned = Object.fromEntries(wrote.map((w) => [w.step_id, w]));
   const marks = new Map(mine.map((m) => [m.step_id, m]));
   const on = list.filter((c) => c.starts_on <= today());
   const coming = list.filter((c) => c.starts_on > today()).reverse();
@@ -114,7 +115,7 @@ export default async function Challenges({ searchParams }: { searchParams: Searc
                   <h2>{c.title}</h2>
                   {c.summary && <p>{c.summary}</p>}
                   {member && !choosing && c.mode === "either" && <p><b>You’re playing {together ? "with your team" : "on your own"}{together && team && `, ${team}`}.</b></p>}
-                  {c.kind === "quiz" ? <Quiz {...play} /> : <Reading {...play} />}
+                  {c.kind === "quiz" ? <Quiz {...play} /> : <Reading {...play} learned={learned} />}
                   {choosing && (
                     <form action={enterChallenge} className="stack tight"><Hidden challenge={c.id} />
                       <p><b>How will you take part?</b> You can’t switch later.</p>
@@ -141,7 +142,7 @@ export default async function Challenges({ searchParams }: { searchParams: Searc
               <p className="tag">{monthName} points</p>
               <h2 className="big">Which team is ahead?</h2>
               {me?.member && member && <p className="lead">You’ve earned <b>{points.p}</b> {points.p === 1 ? "point" : "points"} this month{me.member.team ? ` for ${me.member.team}` : ". You’re not in a team yet, so ask an executive to add you"}.</p>}
-              <p>5 points for a day’s reading or a right answer. 10 for coming to a programme, and 10 for doing a part in one. When a team takes a challenge together, each reading or right answer earns the team 20. Points never come from giving, and the table starts fresh each month.</p>
+              <p>5 points for a right answer, or a day’s reading once an executive approves what you learned. 10 for coming to a programme, and 10 for doing a part in one. When a team takes a challenge together, each reading or right answer earns the team 20. Points never come from giving, and the table starts fresh each month.</p>
               {!me && <p><Link href="/join" className="btn">Join Bethel MYF</Link></p>}
             </div>
             {table.length ? <ol className="race">{table.map((t) => <li key={t.team}><span className="spread"><b>{t.team}</b><b>{t.points}</b></span><i style={{ width: `${Math.max(3, (t.points / top) * 100)}%` }} /></li>)}</ol> : <p>Teams will appear here once members are put into them.</p>}

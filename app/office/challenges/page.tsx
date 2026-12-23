@@ -12,7 +12,8 @@ export const metadata = { title: "Challenges" };
 
 export default async function OfficeChallenges({ searchParams }: { searchParams: Search }) {
   await requireExecutive();
-  const list = await rows<Challenge & { steps: number }>`select c.*, (select count(*) from challenge_steps s where s.challenge_id = c.id) as steps from challenges c order by starts_on desc, created_at`;
+  const list = await rows<Challenge & { steps: number; waiting: number }>`select c.*, (select count(*) from challenge_steps s where s.challenge_id = c.id) as steps,
+    (select count(*) from challenge_learnings l join challenge_steps s on s.id = l.step_id where s.challenge_id = c.id and l.status = 'waiting') as waiting from challenges c order by starts_on desc, created_at`;
   return (
     <Office title="Challenges" intro="Readings and quizzes for members. Points go to their teams." current="/office/challenges" search={searchParams}>
       <details className="card"><summary>Add a challenge</summary>
@@ -29,6 +30,7 @@ export default async function OfficeChallenges({ searchParams }: { searchParams:
         {list.length ? <ul className="list">{list.map((c) => (
           <li key={c.id}>
             <div className="grow"><h3>{c.title}</h3><p className="muted small">{c.kind === "quiz" ? `Quiz, ${c.steps} ${c.steps === 1 ? "question" : "questions"}` : `Reading, ${c.steps} ${c.steps === 1 ? "day" : "days"}`}. Starts {longDate(c.starts_on)}{c.ends_on && `, ends ${longDate(c.ends_on)}`}</p></div>
+            {c.waiting > 0 && <Link href={`/office/challenges/${c.id}#learned`} className="badge badge-wait">{c.waiting} to review</Link>}
             <Way mode={c.mode} />
             <span className={`badge ${c.published ? "" : "badge-wait"}`}>{c.published ? "Published" : "Draft"}</span>
             <Link href={`/office/challenges/${c.id}`} className="btn btn-small btn-line" aria-label={`Open ${c.title}`}>Open</Link>

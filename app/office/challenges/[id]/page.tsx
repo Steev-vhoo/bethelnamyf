@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation";
-import { addQuestion, addReadings, publishChallenge, removeStep, saveChallenge, saveStep } from "@/app/actions";
+import { addQuestion, addReadings, publishChallenge, removeStep, reviewLearning, saveChallenge, saveStep } from "@/app/actions";
 import { Office } from "@/components/office";
 import { Readings } from "@/components/readings";
 import { Back, Empty, Field, Hidden, type Search } from "@/components/ui";
 import { Way } from "@/components/way";
+import { isId, longDate, today } from "@/lib/format";
 import { rows } from "@/lib/db";
-import { isId } from "@/lib/format";
 import { requireExecutive } from "@/lib/session";
 import type { Challenge, Step } from "@/lib/types";
 
@@ -19,21 +19,69 @@ const Choices = ({ of, correct }: { of: string[]; correct?: number }) => (
 );
 
 export default async function OneChallenge({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Search }) {
-  await requireExecutive();
+  const me = await requireExecutive();
   const { id } = await params;
   if (!isId(id)) notFound();
-  const [[c], steps, counts] = await Promise.all([
+  const [[c], steps, counts, learnings, players] = await Promise.all([
     rows<Challenge>`select * from challenges where id = ${id}`,
     rows<Step & { correct: number | null }>`select s.*, a.correct from challenge_steps s left join challenge_answers a on a.step_id = s.id where s.challenge_id = ${id} order by s.position`,
     rows<{ step_id: string; done: number; teams: number; correct: number }>`select * from challenge_counts()`,
+    rows<{ step_id: string; member_id: string; name: string; body: string; written_at: string; status: "waiting" | "approved" | "again"; note: string | null; reviewed_at: string | null; reviewer: string | null; seen: string }>`
+      select l.step_id, l.member_id, m.first_name || ' ' || m.last_name as name, l.body, l.written_at, l.status, l.note, l.reviewed_at, md5(l.body) as seen,
+        (select r.first_name || ' ' || r.last_name from members r where r.user_id = l.reviewed_by) as reviewer
+      from challenge_learnings l join challenge_steps s on s.id = l.step_id join members m on m.id = l.member_id
+      where s.challenge_id = ${id} order by l.written_at`,
+    rows<{ id: string; name: string; team: string | null }>`select id, first_name || ' ' || last_name as name, team from members where status = 'active' order by first_name, last_name`,
   ]);
   if (!c) notFound();
   const count = new Map(counts.map((x) => [x.step_id, x]));
   const quiz = c.kind === "quiz";
+  // Days open so far, and how many each member has written about, fewest first.
+  const open = steps.filter((s) => Date.parse(c.starts_on) + (s.position - 1) * 86_400_000 <= Date.parse(today()));
+  const waiting = learnings.filter((l) => l.status === "waiting"), titles = new Map(steps.map((s) => [s.id, s.title]));
+  const taking = players.map((p) => ({ ...p, n: learnings.filter((l) => l.member_id === p.id).length }));
+  const started = taking.filter((p) => p.n).sort((a, b) => a.n - b.n), notYet = taking.filter((p) => !p.n);
   return (
     <Office title={c.title} intro={c.published ? "Published. Everyone can see it." : "A draft. Only executives can see it."} current="/office/challenges" search={searchParams}
       action={<form action={publishChallenge}><Hidden challenge={id} published={c.published ? "no" : "yes"} /><button className={`btn ${c.published ? "btn-line" : ""}`}>{c.published ? "Hide" : "Publish"}</button></form>}>
       <div className="row"><Back href="/office/challenges">All challenges</Back><Way mode={c.mode} /></div>
+      {!quiz && c.published && open.length > 0 && (
+        <div className="grid">
+          <div className="card" id="learned">
+            <h2>Lessons to review</h2>
+            {waiting.length ? <ul className="list">{waiting.map((l) => (
+              <li key={l.step_id + l.member_id}><div className="stack tight grow">
+                <p><b>{l.name}</b>, {titles.get(l.step_id)} <span className="muted small">{longDate(l.written_at)}</span></p>
+                <p className="wrote">{l.body}</p>
+                {l.member_id === me.member?.id ? <p className="muted small">This is yours, so another executive has to review it.</p> : (
+                  <div className="row start-row">
+                    <form action={reviewLearning}><Hidden challenge={id} step={l.step_id} member={l.member_id} seen={l.seen} approve="yes" /><button className="btn btn-small" aria-label={`Approve: ${l.name}, ${titles.get(l.step_id)}`}>Approve</button></form>
+                    <details><summary aria-label={`Send back: ${l.name}, ${titles.get(l.step_id)}`}>Send back</summary>
+                      <form action={reviewLearning} className="form"><Hidden challenge={id} step={l.step_id} member={l.member_id} seen={l.seen} approve="no" />
+                        <Field label="What should they add?"><textarea name="note" rows={2} required maxLength={300} /></Field><button className="btn btn-small">Send back</button></form>
+                    </details>
+                  </div>
+                )}
+              </div></li>
+            ))}</ul> : <Empty>Nothing is waiting.</Empty>}
+            {learnings.length > waiting.length && <h3>Reviewed</h3>}
+            {open.toReversed().map((s) => {
+              const day = learnings.filter((l) => l.step_id === s.id && l.status !== "waiting");
+              return day.length > 0 && (
+                <details key={s.id}><summary>{s.title} ({day.length})</summary>
+                  <ul className="list">{day.map((l) => <li key={l.member_id}><div className="grow"><b>{l.name}</b> <span className={`badge ${l.status === "again" ? "badge-wait" : ""}`}>{l.status === "again" ? "Sent back" : "Approved"}</span><p className="wrote">{l.body}</p><p className="muted small">{l.note && `“${l.note}” `}{l.reviewer && `Reviewed by ${l.reviewer}, `}{l.reviewed_at && longDate(l.reviewed_at)}</p></div></li>)}</ul>
+                </details>
+              );
+            })}
+          </div>
+          <div className="card">
+            <h2>Who is taking part</h2>
+            <p>{open.length} {open.length === 1 ? "day is" : "days are"} open so far. This counts the days each person has written about.</p>
+            {started.length > 0 && <ul className="list">{started.map((p) => <li key={p.id}><span><b>{p.name}</b>{p.team && `, ${p.team}`}</span><span className="badge">{p.n} of {open.length}</span></li>)}</ul>}
+            {notYet.length > 0 && <details><summary>Nothing written yet ({notYet.length})</summary><ul className="list">{notYet.map((p) => <li key={p.id}><span>{p.name}{p.team && `, ${p.team}`}</span></li>)}</ul></details>}
+          </div>
+        </div>
+      )}
       <div className="grid">
         <div className="card">
           <h2>{quiz ? "Questions" : "Readings"}</h2>
