@@ -13,7 +13,7 @@ export async function Site({ current, children }: { current?: string; children: 
       <a href="#main" className="skip">Skip to the page</a>
       <header className="top">
         <div className="wrap spread">
-          <Link href="/" className="brand"><Logos /><span>Bethel MYF</span></Link>
+          <Link href="/" className="brand"><Logos /><span>Bethel NA MYF</span></Link>
           <nav aria-label="Main">
             {nav.map(([href, t]) => <Link key={href} href={href} className="navlink" aria-current={current === href ? "page" : undefined}>{t}</Link>)}
             {me ? <Link href="/member" className="btn btn-dark">My area</Link> : <Link href="/sign-in" className="btn btn-dark">Sign in</Link>}

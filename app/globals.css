@@ -213,3 +213,6 @@ thead th { color: var(--muted); font-size: 14px; font-weight: 600; }
 .emblem dd { margin: 0; }
 .society-next a { color: var(--yellow); font-weight: 700; min-height: 32px; display: flex; align-items: flex-end; }
 @media (max-width: 480px) { .top nav { gap: 4px 14px; } .top nav .navlink { font-size: 15px; white-space: nowrap; } .top nav .btn { padding-inline: 14px; white-space: nowrap; } }
+.anthem { margin: 0; padding-left: 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 32px 64px; font-size: 18px; line-height: 1.7; }
+.anthem li { white-space: pre-line; padding-left: 8px; }
+.anthem li::marker { font-weight: 800; color: var(--blue); }

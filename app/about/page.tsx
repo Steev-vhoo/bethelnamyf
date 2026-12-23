@@ -20,6 +20,11 @@ const BADGE = [
   ["Triangle", "The Trinity: Father, Son and Holy Spirit"],
   ["Line under the shell", "A chain of brotherhood linking us to Christian young people everywhere"],
 ];
+// Word for word as the manual prints it.
+const ANTHEM = [
+  ["We are the backbone of the Church of Christ;", "We are his soldiers in the fight for life:", "Come let us follow in where He doth lead:", "Fellow, follow, Jesus", "", "Lads and lasses of M.Y.F.", "Loud let victory songs resound", "We are the backbone of the Church of Christ:", "Fellow, follow, Jesus."],
+  ["We’ll light the flaring torch to show the path:", "And help the cripple ones to find the way:", "Then all the inly blind will see the road", "See the road to Jesus", "", "Every foe will bow to our Lord", "While we Worship, Witness, Work:", "We are the backbone of the Church of Christ:", "Fellow, follow, Jesus."],
+];
 const GROUPS = [
   ["Wesley", "Rev. John Wesley", "1703–1791", "Father of Methodism. In 1738, at Aldersgate Street in London, he felt his heart “strangely warmed” and trusted in Christ alone. He was a gifted organiser who cared for the poor."],
   ["Kittoe", "Rev. Charles Dawson Kittoe", "Born 1913, Winneba", "He won the competition that gave MYF its badge and its motto, and helped the fellowship grow from Kumasi to Sekondi and Winneba."],
@@ -59,17 +64,23 @@ export default function About() {
         <div className="stack">
           <h2 className="big">What our badge means</h2>
           <dl>{BADGE.map(([t, x]) => <div key={t}><dt>{t}</dt><dd>{x}</dd></div>)}</dl>
-          <p>Our motto is <b>We work, we witness, we worship</b>. We greet one another with <b>“We-One”</b>, because we are one in Christ. Our anthem, <b>“We are the backbone of the Church of Christ”</b>, was written by the missionary Miss Morgan M. McDonald.</p>
+          <p>Our motto is <b>We work, we witness, we worship</b>. We greet one another with <b>“We-One”</b>, because we are one in Christ.</p>
         </div>
       </div></section>
 
       <section className="section wrap stack">
+        <h2 className="big">Our anthem</h2>
+        <p>Words and music by the missionary Miss Morgan M. McDonald, based on our motto.</p>
+        <ol className="anthem">{ANTHEM.map((v, i) => <li key={i}>{v.join("\n")}</li>)}</ol>
+      </section>
+
+      <section className="section mist"><div className="wrap stack">
         <h2 className="big">Our four groups</h2>
         <p className="lead">Every branch has four groups, each named after a leader who shaped us.</p>
         <div className="grid">
-          {GROUPS.map(([g, name, dates, x]) => <div key={g} className="card mist"><h3>{g}</h3><p><b>{name}</b><br /><span className="muted small">{dates}</span></p><p>{x}</p></div>)}
+          {GROUPS.map(([g, name, dates, x]) => <div key={g} className="card white"><h3>{g}</h3><p><b>{name}</b><br /><span className="muted small">{dates}</span></p><p>{x}</p></div>)}
         </div>
-      </section>
+      </div></section>
 
       <section className="section yellow"><div className="wrap stack">
         <h2 className="big">Being a member</h2>
