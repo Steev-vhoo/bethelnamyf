@@ -5,7 +5,8 @@ import { Site } from "@/components/site";
 import { Check, DateTile, Empty, Hidden, Notice, PersonFields, type Search } from "@/components/ui";
 import { cedis, longDate, time, today, when } from "@/lib/format";
 import { requireUser } from "@/lib/session";
-import type { Entry, Part, Programme } from "@/lib/types";
+import { orderNo } from "@/lib/shop";
+import type { Entry, Order, Part, Programme } from "@/lib/types";
 import { rows } from "@/lib/db";
 
 export const metadata = { title: "My area" };
@@ -33,7 +34,7 @@ export default async function Member({ searchParams }: { searchParams: Search })
     );
   }
   const year = Number(today().slice(0, 4));
-  const [[next], mine, [dues], payments, [whatsapp]] = await Promise.all([
+  const [[next], mine, [dues], payments, [whatsapp], orders, [points]] = await Promise.all([
     rows<Programme & { coming: boolean }>`
       select p.*, exists (select 1 from rsvps r where r.programme_id = p.id and r.member_id = ${m.id}) as coming
       from programmes p where published and kind <> 'church' and held_on >= ${today()} order by held_on limit 1`,
@@ -43,6 +44,8 @@ export default async function Member({ searchParams }: { searchParams: Search })
     rows<{ due_pesewas: number | null; paid_pesewas: number }>`select * from my_dues(${year})`,
     rows<Entry>`select * from finance_entries where dues_member_id = ${m.id} and voided_at is null order by entry_date desc limit 24`,
     rows<{ url: string }>`select url from site_links where name = 'whatsapp'`,
+    rows<Order>`select * from orders where user_id = ${me.userId} order by number desc limit 10`,
+    rows<{ p: number }>`select my_points(${`${today().slice(0, 7)}-01`}) as p`,
   ]);
   const coming = next?.coming;
   const left = Math.max(0, (dues?.due_pesewas ?? 0) - (dues?.paid_pesewas ?? 0));
@@ -87,6 +90,18 @@ export default async function Member({ searchParams }: { searchParams: Search })
             <h2>WhatsApp group</h2>
             <p>You’re approved, so you can join. Other people in the group will see your phone number.</p>
             {whatsapp ? <p><a className="btn btn-dark" href={whatsapp.url}>Join the group</a></p> : <p>The link will be here soon.</p>}
+          </div>
+        </div>
+        <div className="grid">
+          <div className="card blue">
+            <h2>My points</h2>
+            <p><b>{points.p}</b> this month{m.team && ` for ${m.team}`}. Only you can see your own.</p>
+            <p><Link href="/challenges" className="btn">Take a challenge</Link></p>
+          </div>
+          <div className="card">
+            <h2>My orders</h2>
+            {orders.length ? <ul className="list">{orders.map((o) => <li key={o.id}><Link href={`/shop/order/${o.id}`} className="textlink">{orderNo(o.number)}, {cedis(o.total_pesewas)}</Link><span className="badge">{{ new: "Being prepared", ready: "Ready to collect", collected: "Collected", cancelled: "Cancelled" }[o.status]}</span></li>)}</ul> : <Empty>Nothing ordered yet.</Empty>}
+            <p><Link href="/shop" className="btn btn-line">Visit the shop</Link></p>
           </div>
         </div>
         <div className="card">

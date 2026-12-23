@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-const MOVES = ".edge i, .welcome .wrap > *, .corner, .about-photo, .about .stack > *, .values > div, .theme .wrap > *, section > .big, section > .wrap > .big, .society-card, .shows > li, .count > div, .stat, .team li, .party, .card, .faq .stack > *, .faq details, .strip img, .aims li, .steps li, .emblem > *, .emblem dl > div, .anthem li, .month, .perks li";
+const MOVES = ".edge i, .welcome .wrap > *, .corner, .about-photo, .about .stack > *, .values > div, .theme .wrap > *, section > .big, section > .wrap > .big, .society-card, .shows > li, .count > div, .stat, .team li, .party, .card, .faq .stack > *, .faq details, .strip img, .aims li, .steps li, .emblem > *, .emblem dl > div, .anthem li, .month, .perks li, .goods > li, .panel, .race li";
 
 /**
  * Lets each part of the page rise into place as it is scrolled to. Parts are hidden

@@ -13,6 +13,10 @@ export default function Privacy() {
         <p>Visitors see totals only. You can see your own record. Executives can see member records so they can run the fellowship. Payments are seen only by you and the people a super admin has named as finance officers.</p>
         <h2>What you choose</h2>
         <p>Your birthday appears on the home page only if you agree, with your first name, day and month. You can change your mind at any time in My area.</p>
+        <h2>Shop orders</h2>
+        <p>When you order, we keep your name, phone number and what you bought, so we can hand it over and keep honest accounts. Only the shop managers and super admins see your details. Your order page shows what you bought, but never your name or number.</p>
+        <h2>Challenges</h2>
+        <p>The points table shows teams, never people. Only you see your own points and quiz answers.</p>
         <h2>Photos and executives</h2>
         <p>Photos and the names of executives are public, so we add them only when the people shown have agreed. A photo that is taken down can take up to an hour to disappear everywhere.</p>
         <h2>Corrections and removal</h2>

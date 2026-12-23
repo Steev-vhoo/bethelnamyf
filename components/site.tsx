@@ -15,7 +15,7 @@ export async function Site({ current, children }: { current?: string; children: 
     rows<Society>`select * from societies where listed order by created_at limit 1`,
   ]);
   const url = (n: string) => links.find((l) => l.name === n)?.url;
-  const nav = [["/", "Home"], ["/programmes", "Programmes"], ["/about", "About"], ...(me?.executive ? [["/office", "Executive area"]] : [])];
+  const nav = [["/", "Home"], ["/programmes", "Programmes"], ["/challenges", "Challenges"], ["/shop", "Shop"], ["/about", "About"], ...(me?.executive ? [["/office", "Executive area"]] : [])];
   return (
     <>
       <a href="#main" className="skip">Skip to the page</a>
@@ -41,6 +41,8 @@ export async function Site({ current, children }: { current?: string; children: 
             <h2 id="foot-explore">Explore</h2>
             <Link href="/">Home</Link>
             <Link href="/programmes">Programmes</Link>
+            <Link href="/challenges">Challenges</Link>
+            <Link href="/shop">Shop</Link>
             <Link href="/about">About MYF</Link>
             {home && <Link href={`/societies/${home.slug}`}>{home.name}</Link>}
           </nav>

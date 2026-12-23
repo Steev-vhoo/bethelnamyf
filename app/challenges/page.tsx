@@ -1,0 +1,130 @@
+import Link from "next/link";
+import { doStep } from "@/app/actions";
+import { Art, Edge } from "@/components/art";
+import { Motion, PauseMotion } from "@/components/motion";
+import { Site } from "@/components/site";
+import { Hidden, Notice, type Search } from "@/components/ui";
+import { rows } from "@/lib/db";
+import { MONTHS, longDate, today } from "@/lib/format";
+import { getMe } from "@/lib/session";
+import type { Challenge, Step } from "@/lib/types";
+
+export const metadata = { title: "Challenges" };
+type Mark = { step_id: string; choice: number | null; correct: number | null };
+
+/** Which day of the reading it is. Day 1 is the start date. */
+const dayOf = (c: Challenge) => Math.round((Date.parse(today()) - Date.parse(c.starts_on)) / 86_400_000) + 1;
+
+function Reading({ c, steps, marks, member }: { c: Challenge; steps: Step[]; marks: Map<string, Mark>; member: boolean }) {
+  const day = dayOf(c);
+  const done = steps.filter((s) => marks.has(s.id)).length;
+  const now = steps.find((s) => s.position === day);
+  const missed = steps.some((s) => s.position < day && !marks.has(s.id));
+  return (
+    <>
+      {now ? <p className="today">Today: <b>{now.title}</b></p> : <p className="today">{done === steps.length ? "You finished it!" : "Every day is open now."}</p>}
+      {member && <p>You’ve read {done} of {steps.length}.{missed && " Missed a day? Press it to catch up."}</p>}
+      <form action={doStep} className="stack">
+        <Hidden challenge={c.id} />
+        <ol className="days">
+          {steps.map((s) => {
+            const read = marks.has(s.id), can = member && !read && s.position <= day;
+            const label = `Day ${s.position}, ${s.title}`;
+            return <li key={s.id}>{can
+              ? <button name="step" value={s.id} className={s.position === day ? "day day-now" : "day"} title={s.title} aria-label={`Mark as read: ${label}`}>{s.position}</button>
+              : <span className={read ? "day day-done" : "day day-shut"} title={s.title} role="img" aria-label={`${label}${read ? ", read" : ""}`}>{read ? "✓" : s.position}</span>}</li>;
+          })}
+        </ol>
+        {member && now && !marks.has(now.id) && <p><button name="step" value={now.id} className="btn">I’ve read {now.title}</button></p>}
+      </form>
+    </>
+  );
+}
+
+function Quiz({ c, steps, marks, member }: { c: Challenge; steps: Step[]; marks: Map<string, Mark>; member: boolean }) {
+  const next = steps.find((s) => !marks.has(s.id));
+  const answered = steps.filter((s) => marks.has(s.id));
+  const right = answered.filter((s) => marks.get(s.id)!.choice === marks.get(s.id)!.correct).length;
+  if (!member) return <p>{steps.length} questions. You get one try at each.</p>;
+  return (
+    <>
+      {next ? (
+        <form action={doStep} className="stack">
+          <Hidden challenge={c.id} step={next.id} />
+          <p>Question {steps.indexOf(next) + 1} of {steps.length}</p>
+          <p className="question">{next.title}</p>
+          <div className="stack tight">{next.choices.map((x, i) => <button key={x} name="choice" value={i + 1} className="choice">{x}</button>)}</div>
+        </form>
+      ) : <p className="today">You got <b>{right} of {steps.length}</b> right</p>}
+      {answered.length > 0 && (
+        <ul className="list marks">{answered.toReversed().map((s) => {
+          const m = marks.get(s.id)!, good = m.choice === m.correct;
+          return <li key={s.id}><div><p>{s.title}</p><p><b>{good ? "✓ Right: " : "✗ Not quite. It’s "}{s.choices[(m.correct ?? 1) - 1]}</b></p></div></li>;
+        })}</ul>
+      )}
+    </>
+  );
+}
+
+export default async function Challenges({ searchParams }: { searchParams: Search }) {
+  const me = await getMe();
+  const month = today().slice(0, 7), start = `${month}-01`;
+  const member = Boolean(me?.approved);
+  const [list, steps, table, mine, [points]] = await Promise.all([
+    rows<Challenge>`select * from challenges where published and (ends_on is null or ends_on >= ${today()}) order by starts_on desc, created_at limit 12`,
+    rows<Step>`select s.* from challenge_steps s join challenges c on c.id = s.challenge_id where c.published order by s.position`,
+    rows<{ team: string; points: number }>`select * from team_table(${start})`,
+    member ? rows<Mark>`select * from my_marks()` : [],
+    member ? rows<{ p: number }>`select my_points(${start}) as p` : [],
+  ]);
+  const marks = new Map(mine.map((m) => [m.step_id, m]));
+  const on = list.filter((c) => c.starts_on <= today());
+  const coming = list.filter((c) => c.starts_on > today()).reverse();
+  const top = Math.max(1, ...table.map((t) => t.points));
+  const monthName = MONTHS[Number(month.slice(5)) - 1];
+  return (
+    <Site current="/challenges">
+      <Motion />
+      <div className="home">
+        <section className="night masthead">
+          <Art of="triangle" /><PauseMotion />
+          <div className="wrap stack"><h1>Take the<br /><span>challenge</span></h1><p className="lead">Read together, test yourself and earn points for your team.</p></div>
+        </section>
+        <Edge to="white" />
+        <section className="section wrap stack">
+          <Notice search={searchParams} />
+          {!on.length && <div className="panel centre"><h2>{coming.length ? "Get ready" : "Coming soon"}</h2><p>{coming.length ? "The next challenge is on its way." : "The first challenge will be here soon."}</p></div>}
+          <div className="tasks">
+            {on.map((c) => {
+              const mineOf = { c, steps: steps.filter((s) => s.challenge_id === c.id), marks, member };
+              return (
+                <article key={c.id} id={`c-${c.id}`} className={`panel ${c.kind === "quiz" ? "gold" : "indigo"}`}>
+                  <p className="kind">{c.kind === "quiz" ? "Quiz" : "Reading challenge"}</p>
+                  <h2>{c.title}</h2>
+                  {c.summary && <p>{c.summary}</p>}
+                  {c.kind === "quiz" ? <Quiz {...mineOf} /> : <Reading {...mineOf} />}
+                  {c.ends_on && <p className="small">Open until {longDate(c.ends_on)}</p>}
+                  {!member && <p><Link href={me ? "/member" : "/sign-in"} className="btn">{me ? "Waiting for approval" : "Sign in to take part"}</Link></p>}
+                </article>
+              );
+            })}
+          </div>
+          {coming.length > 0 && <><h2>Coming next</h2><ul className="list">{coming.map((c) => <li key={c.id}><div><h3>{c.title}</h3>{c.summary && <p>{c.summary}</p>}</div><b>Starts {longDate(c.starts_on)}</b></li>)}</ul></>}
+        </section>
+        <Edge to="mist" flip />
+        <section className="section mist">
+          <div className="wrap board">
+            <div className="stack start">
+              <p className="tag">{monthName} points</p>
+              <h2 className="big">Which team is ahead?</h2>
+              {me?.member && member && <p className="lead">You’ve earned <b>{points.p}</b> {points.p === 1 ? "point" : "points"} this month{me.member.team ? ` for ${me.member.team}` : ". You’re not in a team yet, so ask an executive to add you"}.</p>}
+              <p>5 points for a day’s reading or a right answer. 10 for coming to a programme, and 10 for doing a part in one. Points never come from giving, and the table starts fresh each month.</p>
+              {!me && <p><Link href="/join" className="btn">Join Bethel MYF</Link></p>}
+            </div>
+            {table.length ? <ol className="race">{table.map((t) => <li key={t.team}><span className="spread"><b>{t.team}</b><b>{t.points}</b></span><i style={{ width: `${Math.max(3, (t.points / top) * 100)}%` }} /></li>)}</ol> : <p>Teams will appear here once members are put into them.</p>}
+          </div>
+        </section>
+      </div>
+    </Site>
+  );
+}

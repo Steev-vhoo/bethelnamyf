@@ -1,0 +1,163 @@
+// Shop and challenges, checked straight against the database like access.test.mjs.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { runAs } from "../lib/run-as.ts";
+
+const url = process.env.DATABASE_URL ?? "";
+if (!url || !["localhost", "127.0.0.1"].includes(new URL(url).hostname)) throw new Error("Local database only.");
+const pool = new pg.Pool({ connectionString: url, max: 6 });
+const ids = { visitor: null }, opt = {};
+const as = (name, sql, ...values) => runAs(pool, ids[name], sql, values);
+const refused = async (work, what, code) => {
+  let got;
+  try { got = await work; } catch (e) {
+    assert.ok(code ? e.code === code : ["42501", "23514", "23505", "P0002"].includes(e.code), `${what}: ${e.code} ${e.message}`);
+    return;
+  }
+  assert.ok(!code && got.length === 0, `${what} should be refused`);
+};
+const order = async (who, lines, total, o = {}) => {
+  const id = o.id ?? randomUUID();
+  await as(who, "select place_order($1, $2, $3, $4, $5::jsonb, $6)", id, "Adwoa Test", o.phone ?? "0245550" + Math.floor(Math.random() * 1e6), o.pay ?? "pickup",
+    JSON.stringify(Object.entries(lines).map(([k, quantity]) => ({ option: opt[k], quantity }))), total);
+  return id;
+};
+const left = async (k) => (await pool.query("select stock from product_options where id = $1", [opt[k]])).rows[0].stock;
+const see = async (id) => (await as("visitor", "select * from see_order($1)", id))[0];
+const move = (who, id, step) => as(who, "select move_order($1, $2)", id, step);
+
+before(async () => {
+  for (const { id, email } of (await pool.query("select id, email from auth_users")).rows) ids[email.split("@")[0]] = id;
+  for (const r of (await pool.query("select o.id, p.name, o.label from product_options o join products p on p.id = o.product_id")).rows) opt[`${r.name} ${r.label}`.trim()] = r.id;
+});
+after(() => pool.end());
+
+test("anyone can order, at the price shown, and gets a link without their details", async () => {
+  assert.ok(!(await as("visitor", "select name from products")).some((p) => p.name === "Tote bag"), "unlisted stays hidden");
+  const had = await left("MYF cap");
+  const id = await order("visitor", { "MYF T-shirt M": 1, "MYF cap": 2 }, 17000);
+  assert.equal(await left("MYF cap"), had - 2);
+  const o = await see(id);
+  assert.equal(o.total_pesewas, 17000);
+  assert.ok(!JSON.stringify(o).includes("Adwoa"));
+  await order("visitor", { "MYF T-shirt M": 1, "MYF cap": 2 }, 17000, { id });
+  assert.equal(await left("MYF cap"), had - 2, "sent twice is one order");
+});
+
+test("bad orders change nothing", async () => {
+  const had = await left("MYF cap");
+  await refused(order("visitor", { "MYF cap": 1 }, 100), "an old price", "MYF02");
+  await refused(order("visitor", { "MYF cap": 1, "MYF T-shirt XL": 1 }, 12500), "sold out", "MYF01");
+  await refused(order("visitor", { "Tote bag": 1 }, 3500), "unlisted", "MYF01");
+  await refused(order("visitor", { "MYF cap": 0 }, 0), "none");
+  await refused(order("visitor", { "MYF cap": -1 }, -4500), "less than none");
+  await refused(order("visitor", {}, 0), "an empty basket");
+  assert.equal(await left("MYF cap"), had);
+  for (let i = 0; i < 5; i++) await order("visitor", { "MYF cap": 1 }, 4500, { phone: "0200000001" });
+  await refused(order("visitor", { "MYF cap": 1 }, 4500, { phone: "0200000001" }), "a sixth unpaid order", "MYF04");
+  await pool.query("update product_options set stock = $1 where id = $2", [had, opt["MYF cap"]]);
+});
+
+test("two people cannot both buy the last one", async () => {
+  const tries = await Promise.allSettled([1, 2, 3, 4].map(() => order("visitor", { "MYF T-shirt L": 1 }, 8000)));
+  assert.equal(tries.filter((t) => t.status === "fulfilled").length, 1);
+  assert.equal(await left("MYF T-shirt L"), 0);
+});
+
+test("orders are private to the shop manager and the member who made them", async () => {
+  const mine = await order("member", { "MYF cap": 1 }, 4500);
+  await refused(as("visitor", "select * from orders"), "visitor reading orders");
+  assert.deepEqual((await as("member", "select id from orders")).map((o) => o.id), [mine]);
+  assert.equal((await as("member", "select * from order_items")).length, 1);
+  assert.equal((await as("admin", "select * from orders")).length, 0, "an admin without the permission");
+  assert.ok((await as("exec", "select * from orders")).length > 1);
+  await refused(as("member", "update orders set paid_at = now() returning *"), "paying yourself");
+  await refused(move("admin", mine, "paid"), "an admin without the permission");
+  await refused(move("member", mine, "paid"), "a member marking paid");
+  for (const who of ["member", "admin"]) await refused(as(who, "update products set price_pesewas = 1 returning id"), `${who} changing prices`);
+});
+
+test("an order is paid before it is collected, and cancelling puts the stock back", async () => {
+  const had = await left("MYF cap");
+  const id = await order("visitor", { "MYF cap": 3 }, 13500, { pay: "momo" });
+  await refused(move("exec", id, "collected"), "collecting before paying");
+  await as("visitor", "select say_paid($1, 'MP123456')", id);
+  assert.equal((await see(id)).paid, false, "saying so is not enough");
+  await move("exec", id, "paid");
+  await refused(as("visitor", "select say_paid($1, 'MP999999')", id), "changing the reference afterwards");
+  await move("exec", id, "ready"); await move("exec", id, "collected");
+  await refused(move("exec", id, "cancelled"), "cancelling a collected order");
+  const two = await order("visitor", { "MYF cap": 2 }, 9000);
+  await move("exec", two, "cancelled");
+  await refused(move("exec", two, "cancelled"), "cancelling twice");
+  assert.equal(await left("MYF cap"), had - 3);
+});
+
+test("old unpaid orders lapse, but not paid ones or ones that say they paid", async () => {
+  const had = await left("MYF cap");
+  const [old, sent, paid] = [await order("visitor", { "MYF cap": 1 }, 4500), await order("visitor", { "MYF cap": 1 }, 4500, { pay: "momo" }), await order("visitor", { "MYF cap": 1 }, 4500)];
+  await as("visitor", "select say_paid($1, 'MP5555')", sent); await move("exec", paid, "paid");
+  await pool.query("update orders set created_at = now() - interval '15 days' where id = any($1)", [[old, sent, paid]]);
+  await as("visitor", "select release_old_orders()"); await as("visitor", "select release_old_orders()");
+  assert.deepEqual([(await see(old)).status, (await see(sent)).status, (await see(paid)).status], ["cancelled", "new", "new"]);
+  assert.equal(await left("MYF cap"), had - 2);
+});
+
+test("shop money needs its own permission, and adds up", async () => {
+  const month = new Date().toISOString().slice(0, 8) + "01";
+  const sums = async (who = "finance") => (await as(who, "select * from shop_month($1)", month))[0];
+  const was = await sums();
+  const id = await order("visitor", { "MYF cap": 1 }, 4500);
+  assert.deepEqual(await sums(), was, "unpaid is not a sale");
+  await move("exec", id, "paid"); assert.equal((await sums()).sales, was.sales + 4500);
+  await move("exec", id, "cancelled"); assert.equal((await sums()).refunds, was.refunds + 4500);
+  for (const who of ["exec", "admin", "member"]) {
+    assert.equal((await sums(who)).sales, 0, `${who} sees no totals`);
+    await refused(as(who, "insert into shop_costs (entry_date, description, kind, amount_pesewas) values (current_date, 'x', 'cost', 1) returning id"), `${who} adding a cost`);
+  }
+  const [c] = await as("finance", "insert into shop_costs (entry_date, description, kind, amount_pesewas) values (current_date, 'Printing', 'cost', 1000) returning id");
+  assert.equal((await sums()).costs, was.costs + 1000);
+  await refused(as("finance", "delete from shop_costs"), "deleting a cost");
+  await as("finance", "update shop_costs set void_reason = 'Twice' where id = $1", c.id);
+  assert.equal((await sums()).costs, was.costs);
+});
+
+test("only a super admin changes where mobile money goes", async () => {
+  for (const who of ["visitor", "member", "exec", "admin"]) await refused(as(who, "update shop_settings set momo_number = '020 000 0000' returning open"), who);
+  assert.equal((await as("super", "update shop_settings set hold_days = 14 returning open")).length, 1);
+});
+
+const steps = async (kind) => (await as("member", "select s.* from challenge_steps s join challenges c on c.id = s.challenge_id where c.kind = $1 order by position", kind));
+const mine = async () => Number((await as("member", "select my_points(date_trunc('month', current_date)::date) as p"))[0].p);
+
+test("readings open day by day and count once", async () => {
+  const s = await steps("reading"), had = await mine();
+  await refused(as("visitor", "select do_step($1)", s[0].id), "a visitor");
+  await refused(as("member", "select do_step($1)", s[4].id), "tomorrow's reading");
+  await as("member", "select do_step($1)", s[3].id); await as("member", "select do_step($1)", s[3].id);
+  assert.equal(await mine(), had + 5);
+  await refused(as("exec", "delete from challenge_steps where id = $1 returning id", s[3].id), "removing a reading somebody did", "23503");
+});
+
+test("quiz answers stay hidden until answered, and cannot be changed", async () => {
+  const [q, q2] = await steps("quiz"), had = await mine();
+  assert.equal((await as("member", "select * from challenge_answers")).length, 0);
+  await refused(as("visitor", "select * from challenge_answers"), "a visitor reading answers");
+  await refused(as("member", "select do_step($1, 9)", q.id), "a choice that isn't there");
+  await as("member", "select do_step($1, 1)", q.id); await as("member", "select do_step($1, 2)", q.id);
+  assert.equal(await mine(), had, "the first answer stands");
+  assert.deepEqual((await as("member", "select * from my_marks()")).find((m) => m.step_id === q.id), { step_id: q.id, choice: 1, correct: 2 });
+  await as("member", "select do_step($1, 1)", q2.id);
+  assert.equal(await mine(), had + 5);
+  await refused(as("member", "select * from challenge_marks"), "reading everyone's marks");
+  await refused(as("member", "update challenges set published = false returning id"), "a member changing a challenge");
+});
+
+test("the team table shows teams, never people", async () => {
+  const t = await as("visitor", "select * from team_table(date_trunc('month', current_date)::date)");
+  assert.deepEqual(t.map((x) => x.team).sort(), ["Asbury", "Wesley"]);
+  assert.deepEqual(Object.keys(t[0]), ["team", "points"]);
+  await refused(as("member", "select * from points_in(current_date)"), "a member reading everyone's points");
+});

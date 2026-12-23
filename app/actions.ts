@@ -1,6 +1,8 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { APIError } from "better-auth/api";
+import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth, canReturn, claimFirstSuperAdmin, googleSignIn, setPassword, signOutEverywhere, withinLimit } from "@/lib/auth";
@@ -316,6 +318,7 @@ export async function markAttendance(f: FormData) {
     ? rows`insert into attendance (programme_id, member_id) values (${pid}, ${id(f)}) on conflict do nothing`
     : rows`delete from attendance where programme_id = ${pid} and member_id = ${id(f)}`);
   if (error) settle(back, error);
+  refresh(); // A # on its own only scrolls, and would leave the old page showing.
   redirect(`${back}#attendance`);
 }
 
@@ -406,11 +409,11 @@ export async function listSociety(f: FormData) {
 }
 
 /** The uploaded photo, or null if none was chosen. PhotoInput has already shrunk it. */
-async function photoFrom(f: FormData) {
+async function photoFrom(f: FormData, back?: string) {
   const file = f.get("photo");
   if (!(file instanceof File) || !file.size) return null;
   const data = Buffer.from(await file.arrayBuffer());
-  if (data.length > 1_000_000 || data.subarray(0, 3).toString("hex") !== "ffd8ff") finish(pagesFor(f), "photo");
+  if (data.length > 1_000_000 || data.subarray(0, 3).toString("hex") !== "ffd8ff") finish(back ?? pagesFor(f), "photo");
   return data;
 }
 
@@ -476,4 +479,188 @@ export async function setProgrammePicture(f: FormData) {
   const pid = id(f);
   const error = await change(rows`update programmes set picture_id = ${orNull(f, "picture_id")} where id = ${pid} returning id`);
   settle(`/office/programmes/${pid}`, error);
+}
+
+// Shop -------------------------------------------------------------------
+
+export async function placeOrder(f: FormData) {
+  const oid = id(f, "order_id");
+  if (!(await withinLimit(`order-from:${await from()}`, 60, 3600))) finish("/shop", "slow");
+  let wanted: { option: string; quantity: number }[] = [];
+  try {
+    wanted = Object.entries(JSON.parse(text(f, "lines")) as Record<string, unknown>).map(([option, q]) => ({ option, quantity: Number(q) }));
+  } catch { /* An unreadable basket is an empty one. */ }
+  if (!wanted.length || wanted.some((w) => !isId(w.option) || !Number.isInteger(w.quantity))) finish("/shop", "check");
+  const error = await attempt(rows`select place_order(${oid}, ${text(f, "name")}, ${text(f, "phone")}, ${text(f, "pay_by") === "momo" ? "momo" : "pickup"},
+    ${JSON.stringify(wanted)}::jsonb, ${num(f, "total")})`);
+  if (error) settle("/shop", error);
+  redirect(`/shop/order/${oid}`);
+}
+
+export async function sayPaid(f: FormData) {
+  const back = `/shop/order/${id(f)}`;
+  if (!(await withinLimit(`paid:${id(f)}`, 10, 3600))) finish(back, "slow");
+  settle(back, await attempt(rows`select say_paid(${id(f)}, ${text(f, "reference")})`), "momo");
+}
+
+export async function moveOrder(f: FormData) {
+  await requireExecutive();
+  settle("/office/shop", await attempt(rows`select move_order(${id(f)}, ${text(f, "step")})`));
+}
+
+/** The rows of the sizes table. Rows left empty are skipped. */
+function sizes(f: FormData) {
+  const all = (k: string) => f.getAll(k).map((v) => String(v).trim());
+  const [ids, labels, stock, was] = [all("option_id"), all("label"), all("stock"), all("was")];
+  return stock.map((s, i) => ({ id: ids[i] || null, label: labels[i] ?? "", stock: s, was: Number(was[i]) || 0, position: i }))
+    .filter((o) => o.id || o.label || o.stock).map((o) => ({ ...o, stock: Number(o.stock || 0) }));
+}
+
+export async function addProduct(f: FormData) {
+  await requireExecutive();
+  const back = "/office/shop", pid = randomUUID(), price = toPesewas(text(f, "price")), options = sizes(f);
+  if (!price || !options.length || options.some((o) => !Number.isInteger(o.stock))) finish(back, "check");
+  const data = await photoFrom(f, back);
+  const error = await attempt(rows`
+    with photo as (
+      insert into pictures (society_id, data, alt, in_album)
+      select id, ${data}::bytea, ${text(f, "name")}, false from (select id from societies where listed order by created_at limit 1) s where ${data}::bytea is not null returning id
+    ), added as (
+      insert into products (id, name, about, price_pesewas, position, listed, picture_id)
+      values (${pid}, ${text(f, "name")}, ${orNull(f, "about")}, ${price}, ${num(f, "position") ?? 99}, ${on(f, "listed")}, (select id from photo))
+    )
+    insert into product_options (product_id, label, stock, position)
+    select ${pid}, label, stock, position from jsonb_to_recordset(${JSON.stringify(options)}::jsonb) as o(label text, stock int, position int)`);
+  settle(back, error, "added");
+}
+
+export async function saveProduct(f: FormData) {
+  await requireExecutive();
+  const back = "/office/shop", pid = id(f), price = toPesewas(text(f, "price")), options = sizes(f);
+  if (!price || options.some((o) => !Number.isInteger(o.stock))) finish(back, "check");
+  const data = await photoFrom(f, back);
+  // Stock moves by the difference typed in, so an order made meanwhile still counts.
+  const error = await change(rows`
+    with old as (select picture_id from products where id = ${pid}),
+      photo as (
+        insert into pictures (society_id, data, alt, in_album)
+        select s.id, ${data}::bytea, ${text(f, "name")}, false from old, (select id from societies where listed order by created_at limit 1) s where ${data}::bytea is not null returning id
+      ),
+      gone as (delete from pictures where ${data}::bytea is not null and not in_album and id in (select picture_id from old) returning id),
+      given as (select * from jsonb_to_recordset(${JSON.stringify(options)}::jsonb) as o(id uuid, label text, stock int, was int, position int)),
+      kept as (update product_options o set label = g.label, stock = o.stock + g.stock - g.was from given g where o.id = g.id and o.product_id = ${pid} returning o.id),
+      fresh as (insert into product_options (product_id, label, stock, position) select ${pid}, label, stock, position from given where id is null returning id)
+    update products set name = ${text(f, "name")}, about = ${orNull(f, "about")}, price_pesewas = ${price}, position = ${num(f, "position") ?? 99},
+      listed = ${on(f, "listed")}, picture_id = coalesce((select id from photo), picture_id)
+    where id = ${pid} returning id`);
+  settle(back, error);
+}
+
+export async function removeProduct(f: FormData) {
+  await requireExecutive();
+  const error = await change(rows`
+    with gone as (delete from products where id = ${id(f)} returning id, picture_id),
+      photo as (delete from pictures where id in (select picture_id from gone) and not in_album returning id)
+    select id from gone`);
+  settle("/office/shop", error);
+}
+
+export async function saveShop(f: FormData) {
+  await requireExecutive();
+  const error = await change(rows`update shop_settings set open = ${on(f, "open")}, pickup_note = ${text(f, "pickup_note")}, hold_days = ${num(f, "hold_days")},
+    momo_number = ${orNull(f, "momo_number")}, momo_name = ${orNull(f, "momo_name")} returning only_one`, "42501");
+  settle("/office/shop", error);
+}
+
+export async function addShopCost(f: FormData) {
+  await requireExecutive();
+  const date = text(f, "entry_date"), amount = toPesewas(text(f, "amount"));
+  const back = /^\d{4}-\d\d/.test(date) ? `/office/shop/money?month=${date.slice(0, 7)}` : "/office/shop/money";
+  if (!amount) finish(back, "check");
+  settle(back, await attempt(rows`insert into shop_costs (entry_date, description, kind, amount_pesewas)
+    values (${date}, ${text(f, "description")}, ${text(f, "kind")}, ${amount})`), "added");
+}
+
+export async function voidShopCost(f: FormData) {
+  await requireExecutive();
+  const back = `/office/shop/money${/^\d{4}-\d\d$/.test(text(f, "month")) ? `?month=${text(f, "month")}` : ""}`;
+  if (!text(f, "reason")) finish(back, "check");
+  settle(back, await change(rows`update shop_costs set void_reason = ${text(f, "reason")} where id = ${id(f)} returning id`), "voided");
+}
+
+// Challenges -------------------------------------------------------------
+
+export async function doStep(f: FormData) {
+  const me = await requireUser();
+  if (!me.approved) redirect("/member");
+  const error = await attempt(rows`select do_step(${id(f, "step")}, ${num(f, "choice")})`);
+  if (error) settle("/challenges", error);
+  refresh();
+  redirect(`/challenges#c-${id(f, "challenge")}`);
+}
+
+const lines = (f: FormData, k: string) => text(f, k).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+export async function addChallenge(f: FormData) {
+  await requireExecutive();
+  const cid = randomUUID(), kind = text(f, "kind");
+  const error = await attempt(rows`insert into challenges (id, title, summary, kind, starts_on, ends_on)
+    values (${cid}, ${text(f, "title")}, ${orNull(f, "summary")}, ${kind}, ${text(f, "starts_on")}, ${orNull(f, "ends_on")})`);
+  if (error) settle("/office/challenges", error);
+  finish(`/office/challenges/${cid}`, "added");
+}
+
+const challengeFor = (f: FormData) => `/office/challenges/${id(f, "challenge")}`;
+
+export async function saveChallenge(f: FormData) {
+  await requireExecutive();
+  settle(challengeFor(f), await change(rows`update challenges set title = ${text(f, "title")}, summary = ${orNull(f, "summary")},
+    starts_on = ${text(f, "starts_on")}, ends_on = ${orNull(f, "ends_on")} where id = ${id(f, "challenge")} returning id`));
+}
+
+export async function publishChallenge(f: FormData) {
+  await requireExecutive();
+  const cid = id(f, "challenge"), published = f.get("published") === "yes";
+  if (published && !(await rows`select 1 from challenge_steps where challenge_id = ${cid} limit 1`).length) finish(challengeFor(f), "nosteps");
+  settle(challengeFor(f), await change(rows`update challenges set published = ${published} where id = ${cid} returning id`), published ? "published" : "hidden");
+}
+
+export async function addReadings(f: FormData) {
+  await requireExecutive();
+  const cid = id(f, "challenge"), given = lines(f, "readings");
+  if (!given.length) finish(challengeFor(f), "check");
+  settle(challengeFor(f), await attempt(rows`insert into challenge_steps (challenge_id, position, title)
+    select ${cid}, (select coalesce(max(position), 0) from challenge_steps where challenge_id = ${cid}) + n, t
+    from unnest(${given}::text[]) with ordinality as g(t, n)`), "added");
+}
+
+/** The choices that were filled in, and which of those is right. */
+function answers(f: FormData) {
+  const all = f.getAll("option").map((v) => String(v).trim()), right = all[(num(f, "correct") ?? 0) - 1];
+  const options = all.filter(Boolean);
+  return { options, correct: right ? options.indexOf(right) + 1 : 0, fine: Boolean(right) && options.length > 1 && new Set(options).size === options.length };
+}
+
+export async function addQuestion(f: FormData) {
+  await requireExecutive();
+  const a = answers(f);
+  if (!a.fine) finish(challengeFor(f), "check");
+  settle(challengeFor(f), await attempt(rows`select add_question(${id(f, "challenge")}, ${text(f, "title")}, ${a.options}::text[], ${a.correct})`), "added");
+}
+
+export async function saveStep(f: FormData) {
+  await requireExecutive();
+  const sid = id(f);
+  if (!f.has("option")) settle(challengeFor(f), await change(rows`update challenge_steps set title = ${text(f, "title")} where id = ${sid} returning id`));
+  const a = answers(f);
+  // Each choice keeps its number, because members' answers are stored by number.
+  if (!a.fine || a.options.length !== f.getAll("option").length) finish(challengeFor(f), "check");
+  settle(challengeFor(f), await change(rows`
+    with s as (update challenge_steps set title = ${text(f, "title")}, choices = ${a.options}::text[] where id = ${sid} and cardinality(choices) = ${a.options.length} returning id)
+    update challenge_answers set correct = ${a.correct} where step_id in (select id from s) returning step_id`));
+}
+
+export async function removeStep(f: FormData) {
+  await requireExecutive();
+  settle(challengeFor(f), await change(rows`delete from challenge_steps where id = ${id(f)} returning id`));
 }

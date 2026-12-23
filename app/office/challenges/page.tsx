@@ -1,0 +1,37 @@
+import Link from "next/link";
+import { addChallenge } from "@/app/actions";
+import { Office } from "@/components/office";
+import { Empty, Field, type Search } from "@/components/ui";
+import { rows } from "@/lib/db";
+import { longDate, today } from "@/lib/format";
+import { requireExecutive } from "@/lib/session";
+import type { Challenge } from "@/lib/types";
+
+export const metadata = { title: "Challenges" };
+
+export default async function OfficeChallenges({ searchParams }: { searchParams: Search }) {
+  await requireExecutive();
+  const list = await rows<Challenge & { steps: number }>`select c.*, (select count(*) from challenge_steps s where s.challenge_id = c.id) as steps from challenges c order by starts_on desc, created_at`;
+  return (
+    <Office title="Challenges" intro="Readings and quizzes for members. Points go to their teams." current="/office/challenges" search={searchParams}>
+      <details className="card"><summary>Add a challenge</summary>
+        <form action={addChallenge} className="form">
+          <Field label="Type"><select name="kind"><option value="reading">Reading, one for each day</option><option value="quiz">Quiz</option></select></Field>
+          <Field label="Title"><input name="title" required maxLength={80} /></Field>
+          <Field label="Short description"><input name="summary" maxLength={300} /></Field>
+          <div className="pair"><Field label="Starts"><input name="starts_on" type="date" required defaultValue={today()} /></Field><Field label="Ends" hint="Leave empty to keep it open"><input name="ends_on" type="date" /></Field></div>
+          <button className="btn">Add as a draft</button>
+        </form>
+      </details>
+      <div className="card">
+        {list.length ? <ul className="list">{list.map((c) => (
+          <li key={c.id}>
+            <div className="grow"><h3>{c.title}</h3><p className="muted small">{c.kind === "quiz" ? `Quiz, ${c.steps} questions` : `Reading, ${c.steps} days`}. Starts {longDate(c.starts_on)}{c.ends_on && `, ends ${longDate(c.ends_on)}`}</p></div>
+            <span className={`badge ${c.published ? "" : "badge-wait"}`}>{c.published ? "Published" : "Draft"}</span>
+            <Link href={`/office/challenges/${c.id}`} className="btn btn-small btn-line" aria-label={`Open ${c.title}`}>Open</Link>
+          </li>
+        ))}</ul> : <Empty>No challenges yet.</Empty>}
+      </div>
+    </Office>
+  );
+}

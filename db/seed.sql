@@ -68,3 +68,17 @@ insert into public.site_links values
   ('facebook', 'https://www.facebook.com/', false),
   ('tiktok', 'https://www.tiktok.com/', false),
   ('whatsapp', 'https://chat.whatsapp.com/', true);
+
+-- Shop and challenges
+insert into public.user_permissions (user_id, permission)
+  select id, 'shop_manager'::public.permission from public.auth_users where email = 'exec@example.com'
+  union all select id, 'shop_finances' from public.auth_users where email = 'finance@example.com';
+update public.shop_settings set momo_number = '024 555 0100', momo_name = 'Sample Fellowship';
+with p as (insert into public.products (name, about, price_pesewas, position, listed) values
+  ('MYF T-shirt', 'Cotton, with the badge on the front', 8000, 1, true), ('MYF cap', null, 4500, 2, true),
+  ('Notebook', 'For sermon notes', 2550, 3, true), ('Tote bag', null, 3500, 4, false) returning id, name)
+insert into public.product_options (product_id, label, stock, position)
+select p.id, v.label, v.stock, v.pos from p join (values
+  ('MYF T-shirt', 'M', 6, 1), ('MYF T-shirt', 'L', 1, 2), ('MYF T-shirt', 'XL', 0, 3), ('MYF cap', '', 12, 1), ('Notebook', '', 0, 1), ('Tote bag', '', 5, 1)
+) as v(name, label, stock, pos) on v.name = p.name;
+update public.challenges set published = true, starts_on = current_date - (case kind when 'reading' then 3 else 0 end);

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Art, Edge, Ribbon, type Drawing } from "@/components/art";
 import { Clip } from "@/components/clip";
 import { Countdown } from "@/components/countdown";
+import { Goods } from "@/components/goods";
 import { HeroVideo } from "@/components/hero-video";
 import { Motion } from "@/components/motion";
 import { ShowCard } from "@/components/show-card";
@@ -12,7 +13,8 @@ import { DateTile } from "@/components/ui";
 import { rows } from "@/lib/db";
 import { MONTHS, birthday, longDate, today, when } from "@/lib/format";
 import { getMe } from "@/lib/session";
-import type { Programme, SiteLink, Society, Stats } from "@/lib/types";
+import { productsNow } from "@/lib/shop";
+import type { Challenge, Programme, SiteLink, Society, Stats } from "@/lib/types";
 
 const VALUES: [string, string, Drawing][] = [
   ["We work", "We serve our church and community, use our gifts and look after one another.", "chain"],
@@ -29,13 +31,15 @@ const QUESTIONS = [
 ];
 
 export default async function Home() {
-  const [me, [{ stats }], birthdays, coming, links, societies] = await Promise.all([
+  const [me, [{ stats }], birthdays, coming, links, societies, products, [challenge]] = await Promise.all([
     getMe(),
     rows<{ stats: Stats }>`select public_stats() as stats`,
     rows<{ first_name: string; birth_day: number; birth_month: number }>`select * from birthdays_this_month()`,
     rows<Programme>`select * from programmes where published and kind <> 'church' and held_on >= ${today()} order by held_on, starts_at limit 4`,
     rows<SiteLink>`select name, url from site_links where not members_only`,
     rows<Society>`select * from societies where listed order by created_at`,
+    productsNow(true, 4),
+    rows<Challenge>`select * from challenges where published and starts_on <= ${today()} and (ends_on is null or ends_on >= ${today()}) order by kind = 'quiz', starts_on desc limit 1`,
   ]);
   const next = coming[0];
   const link = (n: string) => links.find((l) => l.name === n)?.url;
@@ -141,6 +145,23 @@ export default async function Home() {
         </section>
         <Edge to="white" flip />
       </>}
+
+      {challenge && (
+        <section className="section wrap">
+          <div className="panel gold call">
+            <Art of="triangle" />
+            <div className="stack start"><p className="kind">Take the challenge</p><h2 className="big">{challenge.title}</h2>{challenge.summary && <p className="lead">{challenge.summary}</p>}<Link href="/challenges" className="btn btn-dark">Join in</Link></div>
+          </div>
+        </section>
+      )}
+
+      {products.length > 0 && (
+        <section className="section wrap stack">
+          <h2 className="big centre">From our shop</h2>
+          <Goods products={products}>{(p) => <Link href="/shop" className="btn btn-small" aria-label={`See ${p.name} in the shop`}>{p.options.some((o) => o.stock) ? "Get yours" : "Sold out"}</Link>}</Goods>
+          <p className="centre"><Link href="/shop" className="btn btn-dark">Visit the shop</Link></p>
+        </section>
+      )}
 
       <section className="section wrap stack">
         <h2 className="big">Bethel in numbers</h2>

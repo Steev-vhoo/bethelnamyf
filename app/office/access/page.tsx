@@ -8,11 +8,11 @@ import { rows } from "@/lib/db";
 
 export const metadata = { title: "Roles and access" };
 const ROLES: [Role, string][] = [["member", "Member"], ["executive", "Executive"], ["admin", "Admin"], ["super_admin", "Super admin"]];
-const PERMS: [Permission, string][] = [["fellowship_finances", "Fellowship finances"]];
+const PERMS: [Permission, string][] = [["fellowship_finances", "Fellowship finances"], ["shop_manager", "Shop manager"], ["shop_finances", "Shop finances"]];
 const CAN: [string, string][] = [
-  ["Super admin", "Everything, including appointing admins and giving finance access"],
+  ["Super admin", "Everything, including appointing admins, giving money and shop access, and setting the mobile money number"],
   ["Admin", "Approve accounts, choose who is an executive, and everything an executive can do"],
-  ["Executive", "Manage members, programmes and attendance"],
+  ["Executive", "Manage members, programmes, attendance and challenges"],
   ["Member", "Use the member area and manage their own profile"],
 ];
 const LINKS = [["facebook", "Facebook page"], ["tiktok", "TikTok page"], ["whatsapp", "WhatsApp group, for approved members only"]];
