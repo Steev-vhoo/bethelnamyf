@@ -13,9 +13,20 @@ export const metadata = { title: "Challenges" };
 export default async function OfficeChallenges({ searchParams }: { searchParams: Search }) {
   await requireExecutive();
   const list = await rows<Challenge & { steps: number; waiting: number }>`select c.*, (select count(*) from challenge_steps s where s.challenge_id = c.id) as steps,
-    (select count(*) from challenge_learnings l join challenge_steps s on s.id = l.step_id where s.challenge_id = c.id and l.status = 'waiting') as waiting from challenges c order by starts_on desc, created_at`;
+    (select count(*) from challenge_learnings l join challenge_steps s on s.id = l.step_id where s.challenge_id = c.id and l.status = 'waiting') as waiting from challenges c order by starts_on, created_at`;
+  const done = (c: Challenge) => c.ends_on !== null && c.ends_on < today();
+  const now = list.filter((c) => !done(c)), past = list.filter(done);
+  const line = (c: (typeof list)[number]) => (
+          <li key={c.id}>
+            <div className="grow"><h3>{c.title}</h3><p className="muted small">{c.kind === "quiz" ? `Quiz, ${c.steps} ${c.steps === 1 ? "question" : "questions"}` : `Reading, ${c.steps} ${c.steps === 1 ? "day" : "days"}`}. Starts {longDate(c.starts_on)}{c.ends_on && `, ends ${longDate(c.ends_on)}`}</p></div>
+            {c.waiting > 0 && <Link href={`/office/challenges/${c.id}#learned`} className="badge badge-wait">{c.waiting} to review</Link>}
+            <Way mode={c.mode} />
+            <span className={`badge ${c.published ? "" : "badge-wait"}`}>{c.published ? "Published" : "Draft"}</span>
+            <Link href={`/office/challenges/${c.id}`} className="btn btn-small btn-line" aria-label={`Open ${c.title}`}>Open</Link>
+          </li>
+  );
   return (
-    <Office title="Challenges" intro="Readings and quizzes for members. Points go to their teams." current="/office/challenges" search={searchParams}>
+    <Office title="Challenges" intro="Readings and quizzes for members. Points go to their teams." current="/office/challenges" search={searchParams} action={<Link href="/office/challenges/import" className="btn btn-line">Add a bank</Link>}>
       <details className="card"><summary>Add a challenge</summary>
         <form action={addChallenge} className="form">
           <Field label="Type"><select name="kind"><option value="reading">Reading, one for each day</option><option value="quiz">Quiz</option></select></Field>
@@ -27,15 +38,8 @@ export default async function OfficeChallenges({ searchParams }: { searchParams:
         </form>
       </details>
       <div className="card">
-        {list.length ? <ul className="list">{list.map((c) => (
-          <li key={c.id}>
-            <div className="grow"><h3>{c.title}</h3><p className="muted small">{c.kind === "quiz" ? `Quiz, ${c.steps} ${c.steps === 1 ? "question" : "questions"}` : `Reading, ${c.steps} ${c.steps === 1 ? "day" : "days"}`}. Starts {longDate(c.starts_on)}{c.ends_on && `, ends ${longDate(c.ends_on)}`}</p></div>
-            {c.waiting > 0 && <Link href={`/office/challenges/${c.id}#learned`} className="badge badge-wait">{c.waiting} to review</Link>}
-            <Way mode={c.mode} />
-            <span className={`badge ${c.published ? "" : "badge-wait"}`}>{c.published ? "Published" : "Draft"}</span>
-            <Link href={`/office/challenges/${c.id}`} className="btn btn-small btn-line" aria-label={`Open ${c.title}`}>Open</Link>
-          </li>
-        ))}</ul> : <Empty>No challenges yet.</Empty>}
+        {now.length ? <ul className="list">{now.map(line)}</ul> : <Empty>No challenges now or coming.</Empty>}
+        {past.length > 0 && <details><summary>Finished ({past.length})</summary><ul className="list">{past.toReversed().map(line)}</ul></details>}
       </div>
     </Office>
   );

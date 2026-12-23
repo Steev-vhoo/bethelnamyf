@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { addQuestion, addReadings, publishChallenge, removeStep, reviewLearning, saveChallenge, saveStep } from "@/app/actions";
+import { addQuestion, addReadings, publishChallenge, removeChallenge, removeStep, reviewLearning, saveChallenge, saveStep } from "@/app/actions";
 import { Office } from "@/components/office";
 import { Readings } from "@/components/readings";
 import { Back, Empty, Field, Hidden, type Search } from "@/components/ui";
@@ -117,6 +117,10 @@ export default async function OneChallenge({ params, searchParams }: { params: P
             <div className="pair"><Field label="Starts"><input name="starts_on" type="date" required defaultValue={c.starts_on} /></Field><Field label="Ends" hint="Leave empty to keep it open"><input name="ends_on" type="date" defaultValue={c.ends_on ?? ""} /></Field></div>
             <button className="btn">Save</button>
           </form>
+          {!c.published && !counts.some((x) => titles.has(x.step_id)) && (
+            <details className="card"><summary>Delete this draft</summary>
+              <form action={removeChallenge} className="form"><Hidden challenge={id} /><p>This also deletes its {quiz ? "questions" : "readings"}. It can’t be undone.</p><button className="btn btn-small btn-line">Delete {c.title}</button></form></details>
+          )}
         </div>
       </div>
     </Office>

@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { auth, canReturn, claimFirstSuperAdmin, googleSignIn, setPassword, signOutEverywhere, withinLimit } from "@/lib/auth";
 import { rows } from "@/lib/db";
+import { readBank } from "@/lib/bank";
 import { readCalendar } from "@/lib/calendar";
 import { isId, toPesewas, today } from "@/lib/format";
 import { tellReviewers, tellWriter } from "@/lib/lesson-mail";
@@ -623,6 +624,39 @@ export async function addChallenge(f: FormData) {
     values (${cid}, ${text(f, "title")}, ${orNull(f, "summary")}, ${kind}, ${text(f, "mode")}, ${text(f, "starts_on")}, ${orNull(f, "ends_on")})`);
   if (error) settle("/office/challenges", error);
   finish(`/office/challenges/${cid}`, "added");
+}
+
+// One statement, so either the whole bank goes in or none of it does. Always as
+// drafts. A title already here in the same year is left alone.
+export async function importBank(f: FormData) {
+  await requireExecutive();
+  const found = readBank(text(f, "file"));
+  if (!found.list.length || found.problems.length) finish("/office/challenges/import", "check");
+  const error = await attempt(rows`
+    with given as (
+      select gen_random_uuid() as id, g.* from jsonb_to_recordset(${JSON.stringify(found.list)}::jsonb) as g(
+        title text, summary text, kind text, mode text, starts_on date, ends_on date, steps jsonb)
+      where not exists (select 1 from challenges c where lower(c.title) = lower(g.title) and extract(year from c.starts_on) = extract(year from g.starts_on))
+    ), c as (
+      insert into challenges (id, title, summary, kind, mode, starts_on, ends_on) select id, title, summary, kind, mode, starts_on, ends_on from given
+    ), s as (
+      select gen_random_uuid() as id, given.id as challenge_id, x.n, x.s->>'title' as title, (x.s->>'correct')::int as correct,
+        array(select jsonb_array_elements_text(x.s->'choices')) as choices
+      from given, jsonb_array_elements(given.steps) with ordinality as x(s, n)
+    ), t as (
+      insert into challenge_steps (id, challenge_id, position, title, choices) select id, challenge_id, n, title, choices from s
+    )
+    insert into challenge_answers (step_id, correct) select id, correct from s where correct is not null`);
+  if (error) settle("/office/challenges/import", error);
+  finish("/office/challenges", "banked");
+}
+
+/** Only a draft, and only if nobody has done any of it: the database refuses otherwise. */
+export async function removeChallenge(f: FormData) {
+  await requireExecutive();
+  const error = await change(rows`delete from challenges where id = ${id(f, "challenge")} and not published returning id`);
+  if (error) settle(challengeFor(f), error);
+  finish("/office/challenges", "removed");
 }
 
 const challengeFor = (f: FormData) => `/office/challenges/${id(f, "challenge")}`;

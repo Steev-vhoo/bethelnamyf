@@ -10,11 +10,13 @@ export function HeroVideo() {
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return video.current?.pause();
+    // It may have started before this code was ready to hear about it.
+    const began = requestAnimationFrame(() => setPlaying(!video.current?.paused));
     const play = () => { if (!document.documentElement.hasAttribute("data-still")) video.current?.play().catch(() => {}); };
     play();
     // Some phones hold videos back until the first touch, for example to save battery.
     addEventListener("pointerup", play, { once: true });
-    return () => removeEventListener("pointerup", play);
+    return () => { cancelAnimationFrame(began); removeEventListener("pointerup", play); };
   }, []);
   const toggle = () => {
     document.documentElement.toggleAttribute("data-still", playing);

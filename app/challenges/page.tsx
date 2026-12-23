@@ -74,7 +74,7 @@ export default async function Challenges({ searchParams }: { searchParams: Searc
   const month = today().slice(0, 7), start = `${month}-01`;
   const member = Boolean(me?.approved);
   const [list, steps, table, mine, [points], entries, wrote] = await Promise.all([
-    rows<Challenge>`select * from challenges where published and (ends_on is null or ends_on >= ${today()}) order by starts_on desc, created_at limit 12`,
+    rows<Challenge>`select * from challenges where published and (ends_on is null or ends_on >= ${today()}) order by starts_on desc, created_at`,
     rows<Step>`select s.* from challenge_steps s join challenges c on c.id = s.challenge_id where c.published order by s.position`,
     rows<{ team: string; points: number }>`select * from team_table(${start})`,
     member ? rows<Mark>`select * from my_marks()` : [],
@@ -86,7 +86,7 @@ export default async function Challenges({ searchParams }: { searchParams: Searc
   const learned = Object.fromEntries(wrote.map((w) => [w.step_id, w]));
   const marks = new Map(mine.map((m) => [m.step_id, m]));
   const on = list.filter((c) => c.starts_on <= today());
-  const coming = list.filter((c) => c.starts_on > today()).reverse();
+  const coming = list.filter((c) => c.starts_on > today()).reverse().slice(0, 3);
   const top = Math.max(1, ...table.map((t) => t.points));
   const monthName = MONTHS[Number(month.slice(5)) - 1];
   return (
