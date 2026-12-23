@@ -5,11 +5,6 @@ export const Photo = ({ id, alt, className }: { id: string; alt: string; classNa
   // eslint-disable-next-line @next/next/no-img-element
   <img src={`/photo/${id}`} alt={alt} className={className} loading="lazy" />;
 
-/** A picture from public/photos, used until the fellowship adds its own. */
-export const Still = ({ name, alt }: { name: string; alt: string }) =>
-  // eslint-disable-next-line @next/next/no-img-element
-  <img src={`/photos/${name}.jpg`} alt={alt} loading="lazy" />;
-
 export const albumOf = (id: string, most: number) =>
   rows<Picture>`select id, alt from pictures where society_id = ${id} and in_album order by created_at desc limit ${most}`;
 

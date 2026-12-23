@@ -1,13 +1,17 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { emailCode, requestToJoin, signInWithGoogle } from "@/app/actions";
+import { Art } from "@/components/art";
 import { CodeForm } from "@/components/code-form";
+import { Motion, PauseMotion } from "@/components/motion";
 import { Site } from "@/components/site";
 import { Check, Field, Notice, PersonFields, one, type Search } from "@/components/ui";
 import { canReturn, googleSignIn } from "@/lib/auth";
 import { getMe } from "@/lib/session";
 
 export const metadata = { title: "Join" };
+
+const PERKS = ["Say you’re coming to programmes", "See the parts you’ve been given", "Keep up with your dues", "Join the WhatsApp group"];
 
 export default async function Join({ searchParams }: { searchParams: Search }) {
   const me = await getMe();
@@ -16,8 +20,18 @@ export default async function Join({ searchParams }: { searchParams: Search }) {
   const email = one((await searchParams).email);
   return (
     <Site>
-      <section className="section wrap stack">
-        <h1>Join Bethel MYF</h1>
+      <Motion />
+      <div className="home join">
+      <section className="indigo join-side">
+        <Art of="shell" /><PauseMotion />
+        <div className="stack">
+          <h1>Join <span>Bethel MYF</span></h1>
+          <p className="lead">Bring your Bible, good vibe and a friend. As a member you can:</p>
+          <ul className="perks">{PERKS.map((x) => <li key={x}>{x}</li>)}</ul>
+        </div>
+      </section>
+      <section className="join-form stack">
+        <h2>{me ? "Tell us about you" : email ? "Check your email" : "Start with your email"}</h2>
         <Notice search={searchParams} />
         {me ? (
           <>
@@ -44,6 +58,7 @@ export default async function Join({ searchParams }: { searchParams: Search }) {
           </>
         )}
       </section>
+      </div>
     </Site>
   );
 }

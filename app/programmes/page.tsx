@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { setComing } from "@/app/actions";
+import { Art, Edge } from "@/components/art";
+import { Motion, PauseMotion } from "@/components/motion";
+import { ShowCard } from "@/components/show-card";
 import { Site } from "@/components/site";
-import { DateTile, Empty, Hidden, Notice, one, type Search } from "@/components/ui";
-import { longDate, today, when } from "@/lib/format";
+import { Empty, Hidden, Notice, one, type Search } from "@/components/ui";
+import { MONTHS, longDate, today } from "@/lib/format";
 import { getMe } from "@/lib/session";
 import type { Programme } from "@/lib/types";
 import { rows } from "@/lib/db";
@@ -19,31 +22,41 @@ export default async function Programmes({ searchParams }: { searchParams: Searc
     me?.member ? rows<{ programme_id: string }>`select programme_id from rsvps where member_id = ${me.member.id}` : [],
   ]);
   const going = new Set(mine.map((r) => r.programme_id));
+  const months = [...new Set(list.map((p) => p.held_on.slice(0, 7)))];
   return (
     <Site current="/programmes">
-      <section className="section card indigo" style={{ borderRadius: 0 }}><div className="wrap stack"><h1 style={{ color: "var(--yellow)" }}>Programmes and events</h1><p>Find what’s on, say you’re coming, and bring a friend.</p></div></section>
+      <Motion />
+      <div className="home">
+      <section className="night masthead">
+        <Art of="arcs" /><PauseMotion />
+        <div className="wrap stack"><h1>Programmes <span>and events</span></h1><p className="lead">Find what’s on, say you’re coming, and bring a friend.</p></div>
+      </section>
+      <Edge to="white" />
       <section className="section wrap stack">
         <Notice search={searchParams} />
         <div className="row">
           {KINDS.map(([k, t]) => <Link key={k} href={k ? `/programmes?kind=${k}` : "/programmes"} className={`btn btn-small ${(kind ?? "") === k ? "btn-dark" : "btn-line"}`} aria-current={(kind ?? "") === k ? "true" : undefined}>{t}</Link>)}
         </div>
-        {list.length ? (
-          <ul className="list">
-            {list.map((p) => (
-              <li key={p.id}>
-                <DateTile date={p.held_on} />
-                <div className="grow stack tight"><h3>{p.title}</h3>{p.summary && <p>{p.summary}</p>}<p className="muted small">{longDate(p.held_on)}. {[when(p), p.venue].filter(Boolean).join(", ")}</p></div>
-                {me?.approved ? (
-                  <form action={setComing}>
-                    <Hidden id={p.id} coming={going.has(p.id) ? "no" : "yes"} />
-                    <button className={`btn ${going.has(p.id) ? "btn-dark" : "btn-line"}`} aria-label={`${going.has(p.id) ? "You’re coming, change my reply" : "I’m coming"}: ${p.title}`}>{going.has(p.id) ? "You’re coming" : "I’m coming"}</button>
-                  </form>
-                ) : <Link href={me ? "/member" : "/sign-in"} className="btn btn-line">I’m coming</Link>}
-              </li>
-            ))}
-          </ul>
-        ) : <Empty>Nothing here yet. New dates will be added soon.</Empty>}
+        {!list.length && <Empty>Nothing here yet. New dates will be added soon.</Empty>}
+        {months.map((m) => (
+          <div key={m} className="stack month-row">
+            <h2 className="month">{MONTHS[Number(m.slice(5)) - 1]} <span>{m.slice(0, 4)}</span></h2>
+            <ul className="shows shows-fill">
+              {list.map((p, n) => p.held_on.startsWith(m) && (
+                <ShowCard key={p.id} p={p} n={n}>
+                  {me?.approved ? (
+                    <form action={setComing}>
+                      <Hidden id={p.id} coming={going.has(p.id) ? "no" : "yes"} />
+                      <button className={going.has(p.id) ? "btn btn-small btn-going" : "btn btn-small"} aria-label={`${going.has(p.id) ? "You’re coming, change my reply" : "I’m coming"}: ${p.title}`}>{going.has(p.id) ? "You’re coming" : "I’m coming"}</button>
+                    </form>
+                  ) : <Link href={me ? "/member" : "/sign-in"} className="btn btn-small" aria-label={`I’m coming: ${p.title}, ${longDate(p.held_on)}`}>I’m coming</Link>}
+                </ShowCard>
+              ))}
+            </ul>
+          </div>
+        ))}
       </section>
+      </div>
     </Site>
   );
 }

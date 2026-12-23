@@ -1,13 +1,16 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { Art, Edge, Ribbon, type Drawing } from "@/components/art";
+import { Clip } from "@/components/clip";
 import { Countdown } from "@/components/countdown";
 import { HeroVideo } from "@/components/hero-video";
 import { Motion } from "@/components/motion";
+import { ShowCard } from "@/components/show-card";
 import { Site } from "@/components/site";
-import { Directions, Executives, Photo, PhotoStrip, Still, Theme, albumOf } from "@/components/society";
+import { Directions, Executives, Photo, PhotoStrip, Theme, albumOf } from "@/components/society";
 import { DateTile } from "@/components/ui";
 import { rows } from "@/lib/db";
-import { MONTHS, birthday, longDate, tileParts, today, when } from "@/lib/format";
+import { MONTHS, birthday, longDate, today, when } from "@/lib/format";
 import { getMe } from "@/lib/session";
 import type { Programme, SiteLink, Society, Stats } from "@/lib/types";
 
@@ -16,7 +19,6 @@ const VALUES: [string, string, Drawing][] = [
   ["We witness", "We share the love of Christ through evangelism, visits and the way we live.", "arcs"],
   ["We worship", "We pray, study the Bible and praise God together, week after week.", "shell"],
 ];
-const DRAWN: Drawing[] = ["arcs", "shell", "triangle", "chain"];
 const QUESTIONS = [
   ["Do I need an account to come?", "No. Just come along. An account lets members say they’re coming, see their parts and join the WhatsApp group."],
   ["Who can join MYF?", "Young people of the Methodist Church Ghana, aged 18 to 35. Friends from other churches can be associate members."],
@@ -49,8 +51,10 @@ export default async function Home() {
         <HeroVideo />
         <div className="hero-in">
           <div className="hero-text">
-            <h1>We work.<br />We witness.<br /><span>We worship.</span></h1>
-            <p>Bring your Bible, good vibe and a friend.</p>
+            <h1 className="motto">
+              {["work", "witness", "worship"].map((w) => <span key={w} className="line"><i>We</i> <i>{w}.</i></span>)}
+            </h1>
+            <p className="words">{"Bring your Bible, good vibe and a friend.".split(" ").map((w, i) => <span key={i} style={{ "--w": i } as CSSProperties}>{w} </span>)}</p>
             <div className="row">
               <Link href="/programmes" className="btn">See programmes</Link>
               {!me && <Link href="/join" className="btn btn-white">Join Bethel MYF</Link>}
@@ -68,21 +72,21 @@ export default async function Home() {
       </section>
 
       <Edge to="mist" />
-      <section className="mist welcome">
+      <section className="mist welcome sides">
         <Art of="arcs" /><Art of="arcs" />
-        <div className="corner">{corner ? <Photo id={corner.id} alt={corner.alt} /> : <Still name="clapping" alt="Friends clapping and singing in church" />}</div>
+        <div className="corner">{corner ? <Photo id={corner.id} alt={corner.alt} /> : <Clip name="clapping" alt="Friends clapping and singing in church" />}</div>
         <div className="wrap stack centre">
           <h2 className="huge"><span>Welcome to the</span> Methodist Youth Fellowship</h2>
           <p className="lead">We are young people growing in faith, serving others and enjoying life together. Whether church is new to you or has always been home, there is a place for you here.</p>
           <p><Link href="/about" className="btn">About MYF</Link></p>
         </div>
-        <div className="corner corner-end">{corner2 ? <Photo id={corner2.id} alt={corner2.alt} /> : <Still name="bible" alt="Friends reading the Bible together" />}</div>
+        <div className="corner corner-end">{corner2 ? <Photo id={corner2.id} alt={corner2.alt} /> : <Clip name="bible" alt="Friends reading the Bible together" />}</div>
       </section>
 
       <Edge to="white" flip />
       {first && (
         <section className="section wrap about">
-          <div className="about-photo">{about ? <Photo id={about.id} alt={about.alt} /> : <Still name="singing" alt="Friends singing in church" />}</div>
+          <div className="about-photo">{about ? <Photo id={about.id} alt={about.alt} /> : <Clip name="singing" alt="Friends singing in church" />}</div>
           <div className="stack start">
             <p className="tag">Who we are</p>
             <h2 className="big">{first.name}</h2>
@@ -115,21 +119,11 @@ export default async function Home() {
         <h2 className="big centre">Coming up</h2>
         {coming.length ? (
           <ul className="shows">
-            {coming.map((p, i) => {
-              const t = tileParts(p.held_on);
-              return (
-                <li key={p.id}>
-                  <div className="show-top">
-                    {p.picture_id ? <Photo id={p.picture_id} alt="" /> : <Art of={DRAWN[i]} />}
-                    <p className="show-date"><span>{t.day}</span><b>{t.n}</b><span>{t.month}</span></p>
-                  </div>
-                  <h3>{p.title}</h3>
-                  {p.summary && <p className="grow">{p.summary}</p>}
-                  <p className="small"><b>{[when(p), p.venue].filter(Boolean).join(", ")}</b></p>
-                  <Link href="/programmes" className="btn btn-small" aria-label={`I’m coming: ${p.title}, ${longDate(p.held_on)}`}>I’m coming</Link>
-                </li>
-              );
-            })}
+            {coming.map((p, i) => (
+              <ShowCard key={p.id} p={p} n={i}>
+                <Link href="/programmes" className="btn btn-small" aria-label={`I’m coming: ${p.title}, ${longDate(p.held_on)}`}>I’m coming</Link>
+              </ShowCard>
+            ))}
           </ul>
         ) : <p className="centre">New dates will be here soon.</p>}
         <p className="centre"><Link href="/programmes" className="btn">All programmes</Link></p>
@@ -138,7 +132,7 @@ export default async function Home() {
       {next && <>
         <Edge to="night" />
         <section className="countdown">
-          <Still name="bible-study" alt="" />
+          <Clip name="bible-study" alt="" />
           <Art of="arcs" />
           <div className="wrap stack centre">
             <h2>Until {next.title}</h2>

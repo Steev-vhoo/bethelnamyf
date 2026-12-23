@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
-const MOVES = ".edge i, .welcome .wrap > *, .corner, .about-photo, .about .stack > *, .values > div, .theme .wrap > *, section > .big, section > .wrap > .big, .society-card, .shows > li, .count > div, .stat, .team li, .party, .card, .faq .stack > *, .faq details, .strip img";
+const MOVES = ".edge i, .welcome .wrap > *, .corner, .about-photo, .about .stack > *, .values > div, .theme .wrap > *, section > .big, section > .wrap > .big, .society-card, .shows > li, .count > div, .stat, .team li, .party, .card, .faq .stack > *, .faq details, .strip img, .aims li, .steps li, .emblem > *, .emblem dl > div, .anthem li, .month, .perks li";
 
 /**
  * Lets each part of the page rise into place as it is scrolled to. Parts are hidden
@@ -23,4 +23,14 @@ export function Motion() {
     return () => { seen.disconnect(); for (const el of parts) delete el.dataset.rise; };
   }, []);
   return null;
+}
+
+/** Stops the drawings, for pages without the hero video and its button. */
+export function PauseMotion() {
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-still", still);
+    return () => document.documentElement.removeAttribute("data-still");
+  }, [still]);
+  return <button type="button" className="hero-pause pause-only" onClick={() => setStill(!still)}>{still ? "Play motion" : "Pause motion"}</button>;
 }
