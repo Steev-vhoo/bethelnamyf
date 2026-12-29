@@ -715,3 +715,10 @@ html:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 600px) { .doors { gap: 10px; } .door { min-height: 0; padding: 18px 20px; } .shelf .wrap > .goods { grid-template-columns: 1fr 1fr; gap: 28px 14px; } }
 @media (prefers-reduced-motion: no-preference) { .door { transition: transform .2s; } .door:hover { transform: translateY(-5px); } }
 .mist :is(.basket, .badge) { background: var(--white); }
+
+/* Parts of the shop, in the executive area */
+.parts { display: flex; flex-wrap: wrap; gap: 10px; }
+.parts a { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 20px; border: 2px solid var(--indigo); border-radius: 999px; background: var(--white); color: var(--indigo); font-weight: 700; text-decoration: none; }
+.parts a[aria-current] { background: var(--indigo); color: var(--white); }
+.parts span { padding: 2px 10px; border-radius: 999px; background: var(--yellow); color: var(--indigo); font-size: 14px; }
+.start-row > details[open] { flex-basis: 100%; }

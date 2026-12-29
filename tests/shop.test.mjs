@@ -301,3 +301,24 @@ test("executives do not check their own, and there is a limit", async () => {
   await refused(add("exec", randomUUID()), "an eleventh", "MYF09");
   await pool.query("delete from listings");
 });
+
+test("executives add and change listings for members", async () => {
+  const mid = async (who) => (await pool.query("select id from members where user_id = $1", [ids[who]])).rows[0].id;
+  const [member, exec] = [await mid("member"), await mid("exec")];
+  const put = (who, id, owner, seen, name = "Salon", kind = "business") => as(who, "select office_save_listing($1, $2, $3, $4, $5, 'Braids', null, null, '024 555 0111', null, false)", id, owner, seen, kind, name);
+  const id = randomUUID(), own = randomUUID();
+  for (const who of ["visitor", "member"]) await refused(put(who, id, member, null), who, "42501");
+  await refused(put("exec", id, randomUUID(), null), "no such member", "P0002");
+  await put("exec", id, member, null);
+  assert.ok((await shown()).includes(id), "shown at once");
+  await add("member", id, { name: "Salon by me" });
+  await refused(put("exec", id, null, 1), "writing over the member's newer words", "P0002");
+  await put("exec", id, null, 2, "Hair salon", "service");
+  assert.deepEqual((await as("visitor", "select * from shop_listings()")).filter((l) => l.id === id).map((l) => [l.name, l.kind]), [["Hair salon", "service"]]);
+  await put("exec", own, exec, null);
+  assert.ok(!(await shown()).includes(own), "their own still waits");
+  await check("admin", own, 1, true);
+  await put("exec", own, null, 1, "Changed");
+  assert.ok(!(await shown()).includes(own), "and waits again after a change");
+  await pool.query("delete from listings");
+});

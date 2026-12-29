@@ -1,10 +1,13 @@
+import Link from "next/link";
 import { addProduct, moveOrder, removeProduct, saveProduct, saveShop } from "@/app/actions";
 import { Office } from "@/components/office";
+import { OfficeListings, PARTS, type Row, type Seller } from "@/components/office-listings";
 import { PhotoInput } from "@/components/photo-input";
 import { Photo } from "@/components/society";
 import { Check, Empty, Field, Hidden, type Search } from "@/components/ui";
 import { rows } from "@/lib/db";
 import { cedis, longDate } from "@/lib/format";
+import { KINDS } from "@/lib/listings";
 import { requireExecutive } from "@/lib/session";
 import { orderNo, productsNow, shopSettings } from "@/lib/shop";
 import type { Order, Product } from "@/lib/types";
@@ -79,9 +82,28 @@ function OrderRow({ o }: { o: Order }) {
 
 export default async function OfficeShop({ searchParams }: { searchParams: Search }) {
   const me = await requireExecutive();
-  if (!me.can("shop_manager")) {
-    return <Office title="Shop" current="/office/shop" search={searchParams}><div className="card"><h2>You don’t have access</h2><p>Orders and products are open only to shop managers. A super admin can add you in Roles and access.</p></div></Office>;
-  }
+  const asked = (await searchParams).part, part = PARTS.find((p) => p === asked) ?? "item";
+  const [all, sellers] = await Promise.all([
+    rows<Row>`select l.*, m.first_name || ' ' || m.last_name as seller from listings l join members m on m.id = l.member_id order by l.created_at`,
+    rows<Seller>`select id, first_name || ' ' || last_name as name from members where status in ('active', 'away') order by first_name, last_name`,
+  ]);
+  return (
+    <Office title="Shop" intro="Everything on the shop page: items sold, businesses available and services rendered." current="/office/shop" search={searchParams}>
+      <nav aria-label="Parts of the shop" className="parts">
+        {PARTS.map((p) => {
+          const n = all.filter((l) => l.kind === p && l.status === "waiting").length;
+          return <Link key={p} href={p === "item" ? "/office/shop" : `/office/shop?part=${p}`} aria-current={p === part ? "page" : undefined}>{KINDS[p].many}{n > 0 && <span>{n} to check</span>}</Link>;
+        })}
+      </nav>
+      {part === "item" && me.can("shop_manager") && <Fellowship superAdmin={me.superAdmin} />}
+      <OfficeListings key={part} kind={part} all={all} sellers={sellers} mine={me.member?.id} />
+      {part === "item" && !me.can("shop_manager") && <p className="muted">The fellowship’s own products and orders are open only to shop managers. A super admin can add you in Roles and access.</p>}
+    </Office>
+  );
+}
+
+/** The fellowship's own products, and the orders for them. */
+async function Fellowship({ superAdmin }: { superAdmin: boolean }) {
   await rows`select release_old_orders()`;
   const [orders, products, shop] = await Promise.all([
     rows<Order>`select o.*, (select json_agg(i order by i.name, i.label) from order_items i where i.order_id = o.id) as items from orders o
@@ -92,15 +114,16 @@ export default async function OfficeShop({ searchParams }: { searchParams: Searc
   const open = orders.filter((o) => o.status === "new" || o.status === "ready");
   const past = orders.filter((o) => !open.includes(o)).reverse();
   return (
-    <Office title="Shop" intro={shop.open ? "Orders and products. Changes show in the shop straight away." : "The shop is closed, so nobody can order."} current="/office/shop" search={searchParams}>
+    <>
       <div className="card">
         <h2>Open orders</h2>
+        {!shop.open && <p><b>The shop is closed, so nobody can order the fellowship’s products.</b></p>}
         {open.length ? <ul className="list">{open.map((o) => <OrderRow key={o.id} o={o} />)}</ul> : <Empty>No orders waiting.</Empty>}
         {past.length > 0 && <details><summary>Finished orders, newest first</summary><ul className="list">{past.map((o) => <OrderRow key={o.id} o={o} />)}</ul></details>}
       </div>
       <div className="grid">
         <div className="card">
-          <h2>Products</h2>
+          <h2>The fellowship’s products</h2>
           {products.length ? <ul className="list">{products.map((p) => (
             <li key={p.id} className="person">
               {p.picture_id ? <Photo id={p.picture_id} alt="" className="round squared" /> : <span className="round squared noface" aria-hidden="true">{p.name[0]}</span>}
@@ -110,12 +133,12 @@ export default async function OfficeShop({ searchParams }: { searchParams: Searc
                 <form action={removeProduct} className="stack tight start"><Hidden id={p.id} /><p className="muted small">To stop selling it for a while, untick Show it in the shop instead.</p><button className="btn btn-small btn-line" aria-label={`Remove ${p.name}`}>Remove for good</button></form>
               </details>
             </li>
-          ))}</ul> : <Empty>Nothing for sale yet. The shop says “Opening soon” until you add something.</Empty>}
+          ))}</ul> : <Empty>Nothing for sale yet.</Empty>}
           <details><summary>Add a product</summary><form action={addProduct} className="form"><ProductFields position={products.length + 1} /><button className="btn">Add product</button></form></details>
         </div>
         <div className="card">
           <h2>How people buy</h2>
-          {me.superAdmin ? (
+          {superAdmin ? (
             <form action={saveShop} className="form">
               <Field label="Where and when to collect"><input name="pickup_note" required maxLength={200} defaultValue={shop.pickup_note} /></Field>
               <Field label="Days to keep an unpaid order" hint="Then it is cancelled and goes back on sale"><input name="hold_days" type="number" min={1} max={90} required defaultValue={shop.hold_days} /></Field>
@@ -129,6 +152,6 @@ export default async function OfficeShop({ searchParams }: { searchParams: Searc
           )}
         </div>
       </div>
-    </Office>
+    </>
   );
 }

@@ -21,7 +21,7 @@ export default async function Overview({ searchParams }: { searchParams: Search 
       from programmes p where kind <> 'church' and held_on >= ${today()} order by held_on limit 1`,
     rows<{ n: number }>`select count(*) as n from orders where status in ('new', 'ready')`,
     rows<{ n: number }>`select count(*) as n from challenge_learnings where status = 'waiting'`,
-    rows<{ n: number }>`select count(*) as n from listings where status = 'waiting'`,
+    rows<{ n: number; kind: string }>`select count(*) as n, min(kind) as kind from listings where status = 'waiting'`,
   ]);
   const waiting = people.filter((p) => p.status === "waiting");
   const birthdays = people.filter((p) => p.status === "active" && p.birth_day && p.birth_month)
@@ -33,7 +33,7 @@ export default async function Overview({ searchParams }: { searchParams: Search 
         <p className="card stat"><b>{waiting.length}</b><span>waiting for approval</span></p>
         <p className="card stat"><b>{stats.last_attendance}</b><span>at the last programme</span></p>
         {lessons.n > 0 && <Link href="/office/challenges" className="card stat"><b>{lessons.n}</b><span>{lessons.n === 1 ? "lesson" : "lessons"} to review</span></Link>}
-        {listings.n > 0 && <Link href="/office/listings" className="card stat"><b>{listings.n}</b><span>{listings.n === 1 ? "listing" : "listings"} to check</span></Link>}
+        {listings.n > 0 && <Link href={`/office/shop?part=${listings.kind}`} className="card stat"><b>{listings.n}</b><span>shop {listings.n === 1 ? "listing" : "listings"} to check</span></Link>}
         {me.can("shop_manager") && <Link href="/office/shop" className="card stat"><b>{orders.n}</b><span>open shop {orders.n === 1 ? "order" : "orders"}</span></Link>}
       </div>
       <VerseCard date={today()} />

@@ -503,6 +503,20 @@ export async function removeOfficer(f: FormData) {
 
 // Shop -------------------------------------------------------------------
 
+/** The part of the admin shop that a listing is in. */
+const shopPart = (f: FormData) => `/office/shop${["business", "service"].includes(text(f, "kind")) ? `?part=${text(f, "kind")}` : ""}`;
+
+/** An executive adds or changes a listing for a member. */
+export async function officeSaveListing(f: FormData) {
+  await requireExecutive();
+  const back = shopPart(f), old = f.has("id");
+  if (!on(f, "agreed")) finish(back, "check");
+  const data = await photoFrom(f, back);
+  const error = await attempt(rows`select office_save_listing(${old ? id(f) : randomUUID()}, ${old ? null : text(f, "owner")}, ${old ? num(f, "seen") : null}, ${text(f, "kind")}, ${text(f, "name")},
+    ${text(f, "about").replace(/\r\n/g, "\n")}, ${orNull(f, "price")}, ${orNull(f, "place")}, ${text(f, "phone")}, ${data}, ${on(f, "no_picture")})`);
+  settle(back, error, old ? "saved" : "added");
+}
+
 /** Adds one of the member's own listings, or changes it. It then waits for an executive. */
 export async function saveListing(f: FormData) {
   const me = await requireUser(), back = "/member/listings";
@@ -521,13 +535,13 @@ export async function pauseListing(f: FormData) {
 
 export async function removeListing(f: FormData) {
   await requireUser();
-  settle(f.get("from") === "office" ? "/office/listings" : "/member/listings", await change(rows`delete from listings where id = ${id(f)} returning id`), "deleted");
+  settle(f.get("from") === "office" ? shopPart(f) : "/member/listings", await change(rows`delete from listings where id = ${id(f)} returning id`), "deleted");
 }
 
 export async function reviewListing(f: FormData) {
   await requireExecutive();
   const approve = f.get("approve") === "yes";
-  settle("/office/listings", await attempt(rows`select review_listing(${id(f)}, ${num(f, "seen")}, ${approve}, ${text(f, "note")})`), approve ? "listingok" : "listingback");
+  settle(shopPart(f), await attempt(rows`select review_listing(${id(f)}, ${num(f, "seen")}, ${approve}, ${text(f, "note")})`), approve ? "listingok" : "listingback");
 }
 
 export async function placeOrder(f: FormData) {
