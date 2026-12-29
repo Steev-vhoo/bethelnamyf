@@ -216,6 +216,7 @@ export async function declineMember(f: FormData) {
 const programme = (f: FormData) => ({
   title: text(f, "title"),
   summary: orNull(f, "summary"),
+  details: orNull(f, "details")?.replace(/\r\n/g, "\n") ?? null,
   kind: text(f, "kind"),
   held_on: text(f, "held_on"),
   starts_at: orNull(f, "starts_at"),
@@ -223,23 +224,45 @@ const programme = (f: FormData) => ({
   venue: orNull(f, "venue"),
 });
 
+/** A new picture for a programme, once anyone shown in it has agreed. */
+async function programmePhoto(f: FormData, back: string) {
+  const data = await photoFrom(f, back);
+  if (data && !on(f, "agreed")) finish(back, "consent");
+  return data;
+}
+
 export async function addProgramme(f: FormData) {
   await requireExecutive();
-  const p = programme(f);
-  let pid = "";
-  const error = await attempt(rows<{ id: string }>`insert into programmes (title, summary, kind, held_on, starts_at, time_note, venue)
-    values (${p.title}, ${p.summary}, ${p.kind}, ${p.held_on}, ${p.starts_at}, ${p.time_note}, ${p.venue}) returning id`.then(([r]) => { pid = r.id; }));
+  const p = programme(f), pid = randomUUID(), data = await programmePhoto(f, "/office/programmes");
+  const error = await attempt(rows`
+    with photo as (
+      insert into pictures (society_id, data, alt, in_album)
+      select s.id, ${data}::bytea, ${p.title}, false from (select id from societies where listed order by created_at limit 1) s where ${data}::bytea is not null returning id
+    )
+    insert into programmes (id, title, summary, details, kind, held_on, starts_at, time_note, venue, picture_id)
+    values (${pid}, ${p.title}, ${p.summary}, ${p.details}, ${p.kind}, ${p.held_on}, ${p.starts_at}, ${p.time_note}, ${p.venue},
+      coalesce((select id from photo), (select id from pictures where id = ${orNull(f, "picture_id")} and in_album)))`);
   if (error) settle("/office/programmes", error);
   finish(`/office/programmes/${pid}`, "added");
 }
 
 export async function saveProgramme(f: FormData) {
   await requireExecutive();
-  const pid = id(f);
-  const p = programme(f);
-  const error = await change(rows`update programmes set title = ${p.title}, summary = ${p.summary}, kind = ${p.kind}, held_on = ${p.held_on},
-    starts_at = ${p.starts_at}, time_note = ${p.time_note}, venue = ${p.venue} where id = ${pid} returning id`);
-  settle(`/office/programmes/${pid}`, error);
+  const pid = id(f), back = `/office/programmes/${pid}`, p = programme(f), data = await programmePhoto(f, back);
+  const album = orNull(f, "picture_id"), changed = Boolean(data) || Boolean(album) || on(f, "no_picture");
+  // A picture uploaded for this programme alone goes when it is replaced. Album pictures stay in the album.
+  const error = await change(rows`
+    with old as (select picture_id from programmes where id = ${pid}),
+      photo as (
+        insert into pictures (society_id, data, alt, in_album)
+        select s.id, ${data}::bytea, ${p.title}, false from old, (select id from societies where listed order by created_at limit 1) s where ${data}::bytea is not null returning id
+      ),
+      gone as (delete from pictures where ${changed} and not in_album and id in (select picture_id from old) returning id)
+    update programmes set title = ${p.title}, summary = ${p.summary}, details = ${p.details}, kind = ${p.kind}, held_on = ${p.held_on},
+      starts_at = ${p.starts_at}, time_note = ${p.time_note}, venue = ${p.venue},
+      picture_id = case when ${changed} then coalesce((select id from photo), (select id from pictures where id = ${album} and in_album)) else picture_id end
+    where id = ${pid} returning id`);
+  settle(back, error);
 }
 
 export async function savePlan(f: FormData) {
@@ -476,13 +499,6 @@ export async function removeOfficer(f: FormData) {
       photo as (delete from pictures where id in (select picture_id from gone) and not in_album returning id)
     select id from gone`);
   settle(pagesFor(f), error);
-}
-
-export async function setProgrammePicture(f: FormData) {
-  await requireExecutive();
-  const pid = id(f);
-  const error = await change(rows`update programmes set picture_id = ${orNull(f, "picture_id")} where id = ${pid} returning id`);
-  settle(`/office/programmes/${pid}`, error);
 }
 
 // Shop -------------------------------------------------------------------

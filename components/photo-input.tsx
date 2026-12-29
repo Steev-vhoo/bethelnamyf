@@ -22,7 +22,7 @@ async function shrink(file: File) {
   throw new Error("Too large");
 }
 
-export function PhotoInput({ required }: { required?: boolean }) {
+export function PhotoInput({ required, onPick }: { required?: boolean; onPick?: (file: File | null) => void }) {
   const [note, setNote] = useState("");
   return (
     <>
@@ -30,6 +30,7 @@ export function PhotoInput({ required }: { required?: boolean }) {
         const input = e.currentTarget;
         const file = input.files?.[0];
         setNote("");
+        onPick?.(null);
         if (!file) return;
         // Holds the form back until the smaller photo is ready.
         input.setCustomValidity("Preparing the photo. Try again in a moment.");
@@ -38,6 +39,7 @@ export function PhotoInput({ required }: { required?: boolean }) {
           list.items.add(await shrink(file));
           input.files = list.files;
           setNote("Photo ready.");
+          onPick?.(list.files[0]);
         } catch {
           input.value = "";
           setNote("That picture couldn’t be read. Choose a JPG or PNG.");

@@ -10,7 +10,7 @@ export type Member = {
   adult_confirmed: boolean; feature_birthday: boolean; photo_consent: boolean; lesson_emails: boolean; joined_on: string | null; created_at: string;
 };
 export type Programme = {
-  id: string; title: string; summary: string | null; kind: "programme" | "social" | "church"; held_on: string;
+  id: string; title: string; summary: string | null; details: string | null; kind: "programme" | "social" | "church"; held_on: string;
   starts_at: string | null; time_note: string | null; venue: string | null; published: boolean; picture_id: string | null; created_at: string;
 };
 /** The private side of a programme. Executives only. */

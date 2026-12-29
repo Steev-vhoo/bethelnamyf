@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { addPart, assignPart, markAttendance, publishProgramme, removePart, savePlan, saveProgramme, setProgrammePicture } from "@/app/actions";
+import { addPart, assignPart, markAttendance, publishProgramme, removePart, savePlan, saveProgramme } from "@/app/actions";
 import { Office } from "@/components/office";
 import { ProgrammeFields } from "@/components/programme-fields";
 import { Check, Empty, Field, Hidden, type Search } from "@/components/ui";
@@ -78,12 +78,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
           <button className="btn">Save notes</button>
         </form>
       </div>
-      {pictures.length > 0 && (
-        <details className="card"><summary>Photo on the site</summary><form action={setProgrammePicture} className="form"><Hidden id={id} />
-          <Field label="Choose from the album"><select name="picture_id" defaultValue={p.picture_id ?? ""}><option value="">No photo</option>{pictures.map((x) => <option key={x.id} value={x.id}>{x.alt}</option>)}</select></Field>
-          <button className="btn">Save photo</button></form></details>
-      )}
-      <details className="card"><summary>Edit details</summary><form action={saveProgramme} className="form"><Hidden id={id} /><ProgrammeFields p={p} /><button className="btn">Save details</button></form></details>
+      <details className="card"><summary>Edit details and picture</summary><form action={saveProgramme} className="form" key={JSON.stringify(p)}><Hidden id={id} /><ProgrammeFields p={p} album={pictures} /><button className="btn">Save details</button></form></details>
     </Office>
   );
 }
