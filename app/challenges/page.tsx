@@ -1,23 +1,24 @@
 import Link from "next/link";
-import { doStep, enterChallenge } from "@/app/actions";
+import { enterChallenge } from "@/app/actions";
 import { Art, Edge } from "@/components/art";
 import { Motion, PauseMotion } from "@/components/motion";
 import { ReadingDays, type Lesson } from "@/components/reading-days";
 import { Site } from "@/components/site";
+import { Stars } from "@/components/stars";
 import { Way } from "@/components/way";
 import { Hidden, Notice, type Search } from "@/components/ui";
 import { rows } from "@/lib/db";
 import { MONTHS, longDate, today } from "@/lib/format";
+import { finished, rightIn, stars, type Run } from "@/lib/quiz";
 import { getMe } from "@/lib/session";
-import type { Challenge, Step } from "@/lib/types";
+import type { Answered, Challenge, Step } from "@/lib/types";
 
 export const metadata = { title: "Challenges" };
-type Mark = { step_id: string; choice: number | null; correct: number | null };
 
 /** Which day of the reading it is. Day 1 is the start date. */
 const dayOf = (c: Challenge) => Math.round((Date.parse(today()) - Date.parse(c.starts_on)) / 86_400_000) + 1;
 
-type Play = { c: Challenge; steps: Step[]; marks: Map<string, Mark>; member: boolean; together: boolean };
+type Play = { c: Challenge; steps: Step[]; marks: Map<string, Answered>; member: boolean; together: boolean };
 
 function Reading({ c, steps, marks, member, together, learned }: Play & { learned: Record<string, Lesson> }) {
   const day = dayOf(c);
@@ -44,27 +45,20 @@ function Reading({ c, steps, marks, member, together, learned }: Play & { learne
 }
 
 function Quiz({ c, steps, marks, member, together }: Play) {
-  const next = steps.find((s) => !marks.has(s.id));
-  const answered = steps.filter((s) => marks.has(s.id));
-  const right = answered.filter((s) => marks.get(s.id)!.choice === marks.get(s.id)!.correct).length;
-  if (!member) return <p>{steps.length} {steps.length === 1 ? "question" : "questions"}, with one try at each.</p>;
+  const run: Run = steps.map((s) => { const m = marks.get(s.id); return m ? m.choice === m.correct : null; });
+  const answered = run.filter((r) => r !== null).length, each = together ? 20 : 5;
+  if (!member) return <p>{steps.length} {steps.length === 1 ? "question" : "questions"}, with one try at each. Collect stars and badges as you play.</p>;
+  if (finished(run)) return (
+    <>
+      <Stars n={stars(run)} />
+      <p className="today">{together ? "Your team" : "You"} got <b>{rightIn(run)} of {steps.length}</b> right</p>
+      <p><Link href={`/challenges/${c.id}`} className="btn btn-dark">See answers or play again</Link></p>
+    </>
+  );
   return (
     <>
-      {next ? (
-        <form action={doStep} className="stack">
-          <Hidden challenge={c.id} step={next.id} />
-          <p>Question {steps.indexOf(next) + 1} of {steps.length}</p>
-          {together && <p>Your team gets one answer, so talk about it first.</p>}
-          <p className="question">{next.title}</p>
-          <div className="stack tight">{next.choices.map((x, i) => <button key={x} name="choice" value={i + 1} className="choice">{x}</button>)}</div>
-        </form>
-      ) : <p className="today">{together ? "Your team" : "You"} got <b>{right} of {steps.length}</b> right</p>}
-      {answered.length > 0 && (
-        <ul className="list marks">{answered.toReversed().map((s) => {
-          const m = marks.get(s.id)!, good = m.choice === m.correct;
-          return <li key={s.id}><div><p>{s.title}</p><p><b>{good ? "✓ Right: " : "✗ Not quite. It’s "}{s.choices[(m.correct ?? 1) - 1]}</b></p></div></li>;
-        })}</ul>
-      )}
+      <p>{answered ? `${together ? "Your team has" : "You’ve"} answered ${answered} of ${steps.length}, with ${rightIn(run)} right.` : `${steps.length} ${steps.length === 1 ? "question" : "questions"}, with one try at each. Win up to ${steps.length * each} points.`}</p>
+      <p><Link href={`/challenges/${c.id}`} className="btn btn-dark play" aria-label={`${answered ? "Carry on with" : "Play"} ${c.title}`}>{answered ? "Carry on" : "Play"}</Link></p>
     </>
   );
 }
@@ -77,7 +71,7 @@ export default async function Challenges({ searchParams }: { searchParams: Searc
     rows<Challenge>`select * from challenges where published and (ends_on is null or ends_on >= ${today()}) order by starts_on desc, created_at`,
     rows<Step>`select s.* from challenge_steps s join challenges c on c.id = s.challenge_id where c.published order by s.position`,
     rows<{ team: string; points: number }>`select * from team_table(${start})`,
-    member ? rows<Mark>`select * from my_marks()` : [],
+    member ? rows<Answered>`select * from my_marks()` : [],
     member ? rows<{ p: number }>`select my_points(${start}) as p` : [],
     member ? rows<{ challenge_id: string; as_team: boolean }>`select challenge_id, as_team from challenge_entries` : [],
     member ? rows<Lesson>`select step_id, body, status, note from challenge_learnings where member_id = ${me!.member!.id}` : [],
@@ -136,7 +130,7 @@ export default async function Challenges({ searchParams }: { searchParams: Searc
           {coming.length > 0 && <><h2>Coming next</h2><ul className="list">{coming.map((c) => <li key={c.id}><div className="stack tight start"><Way mode={c.mode} /><h3>{c.title}</h3>{c.summary && <p>{c.summary}</p>}</div><b>Starts {longDate(c.starts_on)}</b></li>)}</ul></>}
         </section>
         <Edge to="mist" flip />
-        <section className="section mist">
+        <section className="section mist" id="teams">
           <div className="wrap board">
             <div className="stack start">
               <p className="tag">{monthName} points</p>

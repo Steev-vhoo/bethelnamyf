@@ -3,8 +3,11 @@ import { redirect } from "next/navigation";
 import { replyToPart, saveMyProfile, setComing, signOut } from "@/app/actions";
 import { VerseCard } from "@/components/daily-verse";
 import { Site } from "@/components/site";
+import { Badge } from "@/components/stars";
 import { Check, DateTile, Empty, Hidden, Notice, PersonFields, type Search } from "@/components/ui";
 import { cedis, longDate, time, today, when } from "@/lib/format";
+import { BADGES, badgesFor, finished, stars } from "@/lib/quiz";
+import { myRuns } from "@/lib/quiz-runs";
 import { requireUser } from "@/lib/session";
 import { orderNo } from "@/lib/shop";
 import type { Entry, Order, Part, Programme } from "@/lib/types";
@@ -35,7 +38,7 @@ export default async function Member({ searchParams }: { searchParams: Search })
     );
   }
   const year = Number(today().slice(0, 4));
-  const [[next], mine, [dues], payments, [whatsapp], orders, [points]] = await Promise.all([
+  const [[next], mine, [dues], payments, [whatsapp], orders, [points], quizzes] = await Promise.all([
     rows<Programme & { coming: boolean }>`
       select p.*, exists (select 1 from rsvps r where r.programme_id = p.id and r.member_id = ${m.id}) as coming
       from programmes p where published and kind <> 'church' and held_on >= ${today()} order by held_on limit 1`,
@@ -47,7 +50,9 @@ export default async function Member({ searchParams }: { searchParams: Search })
     rows<{ url: string }>`select url from site_links where name = 'whatsapp'`,
     rows<Order>`select * from orders where user_id = ${me.userId} order by number desc limit 10`,
     rows<{ p: number }>`select my_points(${`${today().slice(0, 7)}-01`}) as p`,
+    myRuns(),
   ]);
+  const runs = quizzes.map((q) => q.run), won = badgesFor(runs), done = runs.filter(finished).length, collected = runs.reduce((n, r) => n + stars(r), 0);
   const coming = next?.coming;
   const left = Math.max(0, (dues?.due_pesewas ?? 0) - (dues?.paid_pesewas ?? 0));
   return (
@@ -105,6 +110,11 @@ export default async function Member({ searchParams }: { searchParams: Search })
             {orders.length ? <ul className="list">{orders.map((o) => <li key={o.id}><Link href={`/shop/order/${o.id}`} className="textlink">{orderNo(o.number)}, {cedis(o.total_pesewas)}</Link><span className="badge">{{ new: "Being prepared", ready: "Ready to collect", collected: "Collected", cancelled: "Cancelled" }[o.status]}</span></li>)}</ul> : <Empty>Nothing ordered yet.</Empty>}
             <p><Link href="/shop" className="btn btn-line">Visit the shop</Link></p>
           </div>
+        </div>
+        <div className="card indigo" id="badges">
+          <h2>My badges</h2>
+          <p>{done ? `You’ve finished ${done} ${done === 1 ? "quiz" : "quizzes"} and collected ${collected} ${collected === 1 ? "star" : "stars"}. Only you can see this.` : "Play a quiz to win your first badge. Only you can see this."}</p>
+          <ul className="medals">{BADGES.map((b) => <Badge key={b.name} name={b.name} earned={won.includes(b.name)} />)}</ul>
         </div>
         <div className="card">
           <h2>My profile</h2>

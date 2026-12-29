@@ -47,5 +47,7 @@ export type Receipt = {
 export type Order = Omit<Receipt, "paid" | "hold_until"> & { id: string; name: string; phone: string; paid_at: string | null };
 export type Challenge = { id: string; title: string; summary: string | null; kind: "reading" | "quiz"; mode: "solo" | "team" | "either"; starts_on: string; ends_on: string | null; published: boolean };
 export type Step = { id: string; challenge_id: string; position: number; title: string; choices: string[] };
+/** An answer that was given, with the right one. */
+export type Answered = { step_id: string; choice: number | null; correct: number | null };
 export type SiteLink = { name: string; url: string };
 export type Stats = { members: number; joined_this_year: number; programmes_this_year: number; last_attendance: number };

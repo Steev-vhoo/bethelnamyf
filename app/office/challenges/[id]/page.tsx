@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addQuestion, addReadings, publishChallenge, removeChallenge, removeStep, reviewLearning, saveChallenge, saveStep } from "@/app/actions";
 import { Office } from "@/components/office";
@@ -44,7 +45,7 @@ export default async function OneChallenge({ params, searchParams }: { params: P
   return (
     <Office title={c.title} intro={c.published ? "Published. Everyone can see it." : "A draft. Only executives can see it."} current="/office/challenges" search={searchParams}
       action={<form action={publishChallenge}><Hidden challenge={id} published={c.published ? "no" : "yes"} /><button className={`btn ${c.published ? "btn-line" : ""}`}>{c.published ? "Hide" : "Publish"}</button></form>}>
-      <div className="row"><Back href="/office/challenges">All challenges</Back><Way mode={c.mode} /></div>
+      <div className="row"><Back href="/office/challenges">All challenges</Back><Way mode={c.mode} />{quiz && steps.length > 0 && <Link href={`/office/challenges/${id}/try`} className="btn btn-small btn-line">Try it</Link>}</div>
       {!quiz && c.published && open.length > 0 && (
         <div className="grid">
           <div className="card" id="learned">

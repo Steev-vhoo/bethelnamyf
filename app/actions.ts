@@ -13,8 +13,9 @@ import { readCalendar } from "@/lib/calendar";
 import { isId, toPesewas, today } from "@/lib/format";
 import { tellReviewers, tellWriter } from "@/lib/lesson-mail";
 import { mailProblem, mailReady, sendCode } from "@/lib/mail";
-import { finish, settle, type DbError } from "@/lib/messages";
-import { requireExecutive, requireUser } from "@/lib/session";
+import { MESSAGES, finish, settle, type DbError } from "@/lib/messages";
+import { getMe, requireExecutive, requireUser } from "@/lib/session";
+import type { Answered } from "@/lib/types";
 
 // Anyone can call these directly, not just through our forms. Every one checks
 // who is asking, and the database checks again.
@@ -598,7 +599,7 @@ export async function doStep(f: FormData) {
   if (!me.approved) redirect("/member");
   const step = id(f, "step"), learned = text(f, "learned"), who = me.member!.id;
   const [had] = learned ? await rows<{ status: string }>`select status from challenge_learnings where step_id = ${step} and member_id = ${who}` : [];
-  const error = await attempt(rows`select do_step(${step}, ${num(f, "choice")}, ${learned})`);
+  const error = await attempt(rows`select do_step(${step}, null, ${learned})`);
   if (error) settle("/challenges", error);
   // New, or sent again. A change to one already waiting is not news.
   if (learned && (!had || had.status === "again")) after(() => tellReviewers(step, who));
@@ -606,11 +607,27 @@ export async function doStep(f: FormData) {
   redirect(`/challenges#c-${id(f, "challenge")}`);
 }
 
+/** One answer in the quiz game. The first answer stands, so sending it twice is safe. */
+export async function answerQuiz(challenge: string, step: string, choice: number): Promise<{ problem?: string; marks: Answered[] }> {
+  const me = await getMe();
+  if (!me?.approved) return { problem: "You’ve been signed out. Sign in again to carry on.", marks: [] };
+  if (!isId(challenge) || !isId(step) || !Number.isInteger(choice)) return { problem: MESSAGES.check, marks: [] };
+  const error = await attempt(rows`select do_step(${step}, ${choice}, '')`);
+  if (error) {
+    const known: Record<string, string> = { P0002: "This quiz has closed, so that answer wasn’t counted.", MYF05: MESSAGES.noteam };
+    if (!known[error.code ?? ""]) console.error("Quiz answer", error.code, error.message);
+    return { problem: known[error.code ?? ""] ?? "That didn’t go through. Press your answer again.", marks: [] };
+  }
+  return { marks: await rows<Answered>`select m.* from my_marks() m join challenge_steps s on s.id = m.step_id where s.challenge_id = ${challenge}` };
+}
+
 export async function enterChallenge(f: FormData) {
   const me = await requireUser();
   if (!me.approved) redirect("/member");
   const error = await attempt(rows`select enter_challenge(${id(f, "challenge")}, ${f.get("way") === "team"})`);
   if (error) settle("/challenges", error);
+  const [quiz] = await rows`select 1 from challenges where id = ${id(f, "challenge")} and kind = 'quiz'`;
+  if (quiz) redirect(`/challenges/${id(f, "challenge")}`);
   refresh();
   redirect(`/challenges#c-${id(f, "challenge")}`);
 }
