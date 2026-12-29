@@ -5,6 +5,12 @@ import { redirect } from "next/navigation";
 export const MESSAGES: Record<string, string> = {
   saved: "Saved.",
   added: "Added.",
+  listed: "Sent. An executive will check it before it goes on the shop page.",
+  listingok: "Approved. It’s on the shop page now.",
+  listingback: "Sent back with your note. It isn’t on the shop page.",
+  deleted: "Deleted.",
+  enough: "You have 10 listings, which is the most each member can add.",
+  ownlisting: "Another executive has to check your own listing.",
   banked: "The bank is in. Open each one to check it, then publish it.",
   removed: "Draft deleted.",
   imported: "The calendar is in. Check it below.",
@@ -47,7 +53,7 @@ export const MESSAGES: Record<string, string> = {
   adult: "Membership accounts are for people aged 18 and over.",
   wrong: "Something went wrong and nothing was changed. Try again.",
 };
-export const GOOD = new Set(["lessonok", "lessonback", "saved", "added", "imported", "banked", "removed", "approved", "declined", "voided", "published", "publishedall", "momo", "hidden", "sent", "password"]);
+export const GOOD = new Set(["listed", "listingok", "listingback", "deleted", "lessonok", "lessonback", "saved", "added", "imported", "banked", "removed", "approved", "declined", "voided", "published", "publishedall", "momo", "hidden", "sent", "password"]);
 
 export function finish(path: string, code: string): never {
   redirect(`${path}${path.includes("?") ? "&" : "?"}m=${code}`);
@@ -58,7 +64,7 @@ export type DbError = { code?: string; message: string } | null;
 export function settle(path: string, error: DbError, ok = "saved"): never {
   if (!error) finish(path, ok);
   if (error.message.includes("at least one super admin")) finish(path, "lastsuper");
-  const known: Record<string, string> = { "42501": "denied", "23514": "check", "22P02": "check", "22007": "check", "22008": "check", "23502": "check", "23505": "duplicate", P0002: "gone", "23503": "inuse", MYF01: "stock", MYF02: "price", MYF03: "closed", MYF04: "unpaid", MYF05: "noteam", MYF06: "started", MYF07: "learned", MYF08: "ownlesson" };
+  const known: Record<string, string> = { "42501": "denied", "23514": "check", "22P02": "check", "22007": "check", "22008": "check", "23502": "check", "23505": "duplicate", P0002: "gone", "23503": "inuse", MYF01: "stock", MYF02: "price", MYF03: "closed", MYF04: "unpaid", MYF05: "noteam", MYF06: "started", MYF07: "learned", MYF08: "ownlesson", MYF09: "enough", MYF10: "ownlisting" };
   const code = known[error.code ?? ""] ?? "wrong";
   if (code === "wrong") console.error("Database error", error.code, error.message);
   // A database error is a fixed five-character code, safe to show and useful to report.

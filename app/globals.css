@@ -700,3 +700,18 @@ html:has(dialog[open]) { overflow: hidden; }
   .event-top img { max-height: calc(100dvh - 24px); }
 }
 @media (prefers-reduced-motion: no-preference) { .event[open] { animation: pop .25s; } }
+
+/* The shop's three parts */
+.doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+.door { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-height: 150px; padding: 24px; border-radius: 28px; color: var(--indigo); text-decoration: none; }
+.door b { font: 800 clamp(22px, 2.4vw, 28px)/1.1 var(--display), sans-serif; }
+.door-yellow { background: var(--yellow); } .door-gold { background: var(--gold); } .door-blue { background: var(--blue); color: var(--white); }
+.shelf { scroll-margin-top: 0; }
+.goods > li { position: relative; }
+.goods .show-open { overflow-wrap: anywhere; }
+.price { max-width: calc(100% - 28px); overflow-wrap: anywhere; }
+.wide { flex-basis: 100%; }
+.mine-now { max-width: 180px; border-radius: 12px; }
+@media (max-width: 600px) { .doors { gap: 10px; } .door { min-height: 0; padding: 18px 20px; } .shelf .wrap > .goods { grid-template-columns: 1fr 1fr; gap: 28px 14px; } }
+@media (prefers-reduced-motion: no-preference) { .door { transition: transform .2s; } .door:hover { transform: translateY(-5px); } }
+.mist :is(.basket, .badge) { background: var(--white); }

@@ -244,3 +244,60 @@ test("an executive or admin reviews each lesson, but never their own", async () 
   await as("member", "select do_step($1, null, $2)", day, "Different words after it was approved.");
   assert.equal((await as("member", "select body from challenge_learnings where step_id = $1", day))[0].body, `${LEARNED} I will wait before I answer.`, "approved words stay");
 });
+
+const add = (who, id, o = {}) => as(who, "select save_listing($1, $2, $3, $4, $5, $6, $7, $8, $9)", id, o.kind ?? "item", o.name ?? "Shito", o.about ?? "Hot and homemade", o.price ?? null, null, o.phone ?? "024 555 0111", o.photo ?? null, o.noPhoto ?? false);
+const check = (who, id, seen, ok, why = "") => as(who, "select review_listing($1, $2, $3, $4)", id, seen, ok, why);
+const shown = async () => (await as("visitor", "select * from shop_listings()")).map((l) => l.id);
+const JPG = Buffer.concat([Buffer.from("ffd8ff", "hex"), Buffer.alloc(200)]);
+
+test("a listing is public only once an executive has checked that version", async () => {
+  const id = randomUUID();
+  await refused(add("visitor", id), "a visitor adding", "42501");
+  await add("member", id, { photo: JPG });
+  assert.ok(!(await shown()).includes(id), "waiting is private");
+  await refused(as("visitor", "select * from listings"), "a visitor reading the table");
+  await refused(check("member", id, 1, true), "a member approving", "42501");
+  await add("member", id, { name: "Shito, large" });
+  await refused(check("exec", id, 1, true), "approving an old version", "P0002");
+  await check("exec", id, 2, true);
+  const [l] = (await as("visitor", "select * from shop_listings()")).filter((x) => x.id === id);
+  assert.deepEqual([l.name, l.kind, "member_id" in l], ["Shito, large", "item", false]);
+  assert.ok(l.picture_id && l.seller, "picture kept, seller named");
+  await add("member", id);
+  assert.ok(!(await shown()).includes(id), "a change is checked again");
+  await refused(check("exec", id, 3, false), "sending back without a reason", "23514");
+  await check("exec", id, 3, false, "Add the size");
+  await refused(check("exec", id, 3, true), "approving what was sent back", "P0002");
+});
+
+test("members change only their own listings, and can take them off", async () => {
+  const id = randomUUID();
+  await add("member", id, { photo: JPG });
+  await refused(add("exec", id), "changing another member's", "42501");
+  await refused(as("exec", "select pause_listing($1, true)", id), "pausing another member's", "P0002");
+  await refused(as("member", "update listings set status = 'shown' where id = $1 returning id", id), "approving through the table");
+  await check("exec", id, 1, true);
+  await as("member", "select pause_listing($1, true)", id);
+  assert.ok(!(await shown()).includes(id));
+  await as("member", "select pause_listing($1, false)", id);
+  assert.ok((await shown()).includes(id));
+  await pool.query("update members set status = 'declined' where user_id = $1", [ids.member]);
+  assert.ok(!(await shown()).includes(id), "goes when the member leaves");
+  await pool.query("update members set status = 'active' where user_id = $1", [ids.member]);
+  const pic = async () => (await pool.query("select p.id from pictures p where p.id in (select picture_id from listings where id = $1) or p.id = $2", [id, seen])).rows.length;
+  const seen = (await pool.query("select picture_id from listings where id = $1", [id])).rows[0].picture_id;
+  assert.equal(await pic(), 1);
+  assert.equal((await as("member", "delete from listings where id = $1 returning id", id)).length, 1);
+  assert.equal(await pic(), 0, "its picture goes too");
+});
+
+test("executives do not check their own, and there is a limit", async () => {
+  const own = randomUUID();
+  await add("exec", own, { kind: "service" });
+  await refused(check("exec", own, 1, true), "approving your own", "MYF10");
+  await check("admin", own, 1, true);
+  for (const bad of [{ kind: "loan" }, { phone: "call me" }, { about: " " }]) await refused(add("exec", randomUUID(), bad), JSON.stringify(bad), "23514");
+  for (let i = 0; i < 9; i++) await add("exec", randomUUID());
+  await refused(add("exec", randomUUID()), "an eleventh", "MYF09");
+  await pool.query("delete from listings");
+});

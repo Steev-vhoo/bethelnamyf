@@ -106,9 +106,9 @@ export default async function Member({ searchParams }: { searchParams: Search })
             <p><Link href="/challenges" className="btn">Take a challenge</Link></p>
           </div>
           <div className="card">
-            <h2>My orders</h2>
+            <h2>My shop</h2>
             {orders.length ? <ul className="list">{orders.map((o) => <li key={o.id}><Link href={`/shop/order/${o.id}`} className="textlink">{orderNo(o.number)}, {cedis(o.total_pesewas)}</Link><span className="badge">{{ new: "Being prepared", ready: "Ready to collect", collected: "Collected", cancelled: "Cancelled" }[o.status]}</span></li>)}</ul> : <Empty>Nothing ordered yet.</Empty>}
-            <p><Link href="/shop" className="btn btn-line">Visit the shop</Link></p>
+            <div className="row"><Link href="/member/listings" className="btn">Sell or offer something</Link><Link href="/shop" className="btn btn-line">Visit the shop</Link></div>
           </div>
         </div>
         <div className="card indigo" id="badges">

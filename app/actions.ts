@@ -503,6 +503,33 @@ export async function removeOfficer(f: FormData) {
 
 // Shop -------------------------------------------------------------------
 
+/** Adds one of the member's own listings, or changes it. It then waits for an executive. */
+export async function saveListing(f: FormData) {
+  const me = await requireUser(), back = "/member/listings";
+  if (!me.approved) redirect("/member");
+  if (!on(f, "agreed")) finish(back, "check");
+  const data = await photoFrom(f, back);
+  const error = await attempt(rows`select save_listing(${f.has("id") ? id(f) : randomUUID()}, ${text(f, "kind")}, ${text(f, "name")}, ${text(f, "about").replace(/\r\n/g, "\n")},
+    ${orNull(f, "price")}, ${orNull(f, "place")}, ${text(f, "phone")}, ${data}, ${on(f, "no_picture")})`);
+  settle(back, error, "listed");
+}
+
+export async function pauseListing(f: FormData) {
+  await requireUser();
+  settle("/member/listings", await attempt(rows`select pause_listing(${id(f)}, ${f.get("off") === "yes"})`));
+}
+
+export async function removeListing(f: FormData) {
+  await requireUser();
+  settle(f.get("from") === "office" ? "/office/listings" : "/member/listings", await change(rows`delete from listings where id = ${id(f)} returning id`), "deleted");
+}
+
+export async function reviewListing(f: FormData) {
+  await requireExecutive();
+  const approve = f.get("approve") === "yes";
+  settle("/office/listings", await attempt(rows`select review_listing(${id(f)}, ${num(f, "seen")}, ${approve}, ${text(f, "note")})`), approve ? "listingok" : "listingback");
+}
+
 export async function placeOrder(f: FormData) {
   const oid = id(f, "order_id");
   if (!(await withinLimit(`order-from:${await from()}`, 60, 3600))) finish("/shop", "slow");

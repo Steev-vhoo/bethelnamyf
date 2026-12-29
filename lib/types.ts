@@ -36,6 +36,11 @@ export type Officer = { id: string; name: string; post: string; picture_id: stri
 export type Picture = { id: string; alt: string };
 export type ProductOption = { id: string; label: string; stock: number };
 export type Product = { id: string; name: string; about: string | null; price_pesewas: number; picture_id: string | null; position: number; listed: boolean; options: ProductOption[] };
+/** Something a member sells, runs or does, for the shop page. */
+export type Listing = {
+  id: string; member_id: string; kind: "item" | "business" | "service"; name: string; about: string; price: string | null; place: string | null;
+  phone: string; picture_id: string | null; status: "waiting" | "shown" | "back"; paused: boolean; version: number; note: string | null; created_at: string;
+};
 export type ShopSettings = { open: boolean; pickup_note: string; hold_days: number; momo_number: string | null; momo_name: string | null };
 export type OrderStatus = "new" | "ready" | "collected" | "cancelled";
 export type OrderItem = { name: string; label: string; price_pesewas: number; quantity: number };

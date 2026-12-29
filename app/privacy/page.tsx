@@ -15,6 +15,7 @@ export default function Privacy() {
         <p>Your birthday appears on the home page only if you agree, with your first name, day and month. You can change your mind at any time in My area.</p>
         <h2>Shop orders</h2>
         <p>When you order, we keep your name, phone number and what you bought, so we can hand it over and keep honest accounts. Only the shop managers and super admins see your details. Your order page shows what you bought, but never your name or number.</p>
+        <p>If you’re a member and add something you sell, run or do, anyone can see your name, the number you gave, and your words and picture. You choose what to add, and you can take it off at any time.</p>
         <h2>Challenges</h2>
         <p>The points table shows teams, never people. Only you see your own points and quiz answers. If you take a challenge as a team, your teammates see the team’s answers. Executives see how many people answered and how many were right. When you write what you learned from a reading, only you and the executives can read it. We email you when it’s reviewed, unless you turn that off in My area.</p>
         <h2>Daily scripture</h2>
