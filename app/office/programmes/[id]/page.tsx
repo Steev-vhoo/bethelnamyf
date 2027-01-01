@@ -36,10 +36,10 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
         {parts.length ? (
           <ul className="list">
             {parts.map((x) => (
-              <li key={x.id}>
-                <b style={{ width: 80 }}>{time(x.starts_at)}</b>
+              <li key={x.id} className="part-row">
+                <b className="part-time">{time(x.starts_at)}</b>
                 <b className="grow">{x.title}</b>
-                <form action={assignPart} className="row"><Hidden id={x.id} programme_id={id} /><select name="member_id" defaultValue={x.member_id ?? ""} aria-label={`Who does ${x.title}`} style={{ width: 200 }}>{options}</select><button className="btn btn-small btn-line">Save</button></form>
+                <form action={assignPart} className="row"><Hidden id={x.id} programme_id={id} /><select name="member_id" defaultValue={x.member_id ?? ""} aria-label={`Who does ${x.title}`}>{options}</select><button className="btn btn-small btn-line">Save</button></form>
                 <span className={`badge ${x.reply === "confirmed" ? "" : "badge-wait"}`}>{x.member_id ? REPLY[x.reply] : "Open"}</span>
                 <form action={removePart}><Hidden id={x.id} programme_id={id} /><button className="btn btn-small btn-line" aria-label={`Remove ${x.title}`}>Remove</button></form>
               </li>

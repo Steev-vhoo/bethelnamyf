@@ -6,6 +6,7 @@ import type { SiteLink, Society } from "@/lib/types";
 import { rows } from "@/lib/db";
 import { Edge } from "./art";
 import { Directions } from "./society";
+import { Tabs, type Place } from "./tabs";
 import { Logos } from "./ui";
 
 export async function Site({ current, children }: { current?: string; children: ReactNode }) {
@@ -19,7 +20,7 @@ export async function Site({ current, children }: { current?: string; children: 
   return (
     <>
       <a href="#main" className="skip">Skip to the page</a>
-      <header className="top">
+      <header className={me ? "top top-in" : "top"}>
         <div className="wrap spread">
           <Link href="/" className="brand"><Logos fold /><span>Bethel NA MYF</span></Link>
           <nav aria-label="Main">
@@ -68,6 +69,8 @@ export async function Site({ current, children }: { current?: string; children: 
           <Link href="/scripture">Bible versions</Link>
         </div>
       </footer>
+      {me && <Tabs places={[["/member", "My area", "person"], ["/programmes", "Programmes", "calendar"], ["/challenges", "Challenges", "trophy"], ["/shop", "Shop", "bag"]]}
+        more={[["/", "Home page", "home"], ["/about", "About MYF", "info"], ...(me.approved ? [["/member/listings", "My listings", "till"] as Place] : []), ...(me.executive ? [["/office", "Executive area", "key"] as Place] : [])]} />}
     </>
   );
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { VerseCard } from "@/components/daily-verse";
-import { Office } from "@/components/office";
+import { Office, QuickActions } from "@/components/office";
 import { DateTile, Empty, type Search } from "@/components/ui";
 import { birthday, daysUntil, longDate, today, weekday, when } from "@/lib/format";
 import { requireExecutive } from "@/lib/session";
@@ -27,7 +27,7 @@ export default async function Overview({ searchParams }: { searchParams: Search 
   const birthdays = people.filter((p) => p.status === "active" && p.birth_day && p.birth_month)
     .map((p) => ({ ...p, days: daysUntil(p.birth_day!, p.birth_month!) })).filter((p) => p.days <= 30).sort((a, b) => a.days - b.days);
   return (
-    <Office title="Overview" intro={`${weekday(today())} ${longDate(today())}`} current="/office" search={searchParams}>
+    <Office title="Overview" intro={`${me.member ? `Hello ${me.member.first_name}. ` : ""}${weekday(today())} ${longDate(today())}`} current="/office" search={searchParams}>
       <div className="grid grid-small">
         <p className="card stat"><b>{stats.members}</b><span>{stats.members === 1 ? "member" : "members"}</span></p>
         <p className="card stat"><b>{waiting.length}</b><span>waiting for approval</span></p>
@@ -36,12 +36,12 @@ export default async function Overview({ searchParams }: { searchParams: Search 
         {listings.n > 0 && <Link href={`/office/shop?part=${listings.kind}`} className="card stat"><b>{listings.n}</b><span>shop {listings.n === 1 ? "listing" : "listings"} to check</span></Link>}
         {me.can("shop_manager") && <Link href="/office/shop" className="card stat"><b>{orders.n}</b><span>open shop {orders.n === 1 ? "order" : "orders"}</span></Link>}
       </div>
-      <VerseCard date={today()} />
+      <QuickActions me={me} />
       <div className="grid">
         {next ? (
           <div className="card indigo">
             <h2>Next programme</h2>
-            <div className="row"><DateTile date={next.held_on} /><b>{next.title}<br />{[when(next), next.venue].filter(Boolean).join(", ")}</b></div>
+            <div className="row when-row"><DateTile date={next.held_on} /><b>{next.title}<br />{[when(next), next.venue].filter(Boolean).join(", ")}</b></div>
             <p>{next.confirmed} of {next.parts} parts are confirmed. {next.going} {next.going === 1 ? "person has" : "people have"} said they’re coming.{!next.published && " It is not on the public site yet."}</p>
             <p><Link href={`/office/programmes/${next.id}`} className="btn">Open the plan</Link></p>
           </div>
@@ -56,6 +56,7 @@ export default async function Overview({ searchParams }: { searchParams: Search 
           {birthdays.length ? <ul className="list">{birthdays.map((p) => <li key={p.id}><span><b>{p.first_name} {p.last_name}</b>, {p.days === 0 ? "today" : birthday(p.birth_day, p.birth_month)}</span><span className="badge">{p.feature_birthday ? "Featured" : "Private"}</span></li>)}</ul> : <Empty>None in the next 30 days.</Empty>}
         </div>
       </div>
+      <VerseCard date={today()} />
     </Office>
   );
 }

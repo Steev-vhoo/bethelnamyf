@@ -1,5 +1,7 @@
 import { addEntry, setDuesRate, voidEntry } from "@/app/actions";
 import { Office } from "@/components/office";
+import { MonthPick } from "@/components/month-pick";
+import { Sheet } from "@/components/sheet";
 import { Empty, Field, Hidden, one, type Search } from "@/components/ui";
 import { MONTHS, cedis, longDate, today } from "@/lib/format";
 import { requireExecutive } from "@/lib/session";
@@ -38,14 +40,7 @@ export default async function Finances({ searchParams }: { searchParams: Search 
   const balances = entries.reduce<number[]>((acc, e) => [...acc, (acc.at(-1) ?? opening) + (e.voided_at ? 0 : e.kind === "income" ? e.amount_pesewas : -e.amount_pesewas)], []);
   return (
     <Office title="Fellowship finances" intro={`${MONTHS[m - 1]} ${y}`} current="/office/finances" search={searchParams}
-      action={<form className="row"><Field label="Month"><input name="month" type="month" defaultValue={month} /></Field><button className="btn btn-dark" style={{ alignSelf: "flex-end" }}>Show</button></form>}>
-      <div className="grid">
-        <p className="card stat"><b style={{ fontSize: 36 }}>{cedis(opening + money_in - money_out)}</b><span>balance at the end of the month</span></p>
-        <p className="card stat"><b style={{ fontSize: 36 }}>{cedis(money_in)}</b><span>money in</span></p>
-        <p className="card stat"><b style={{ fontSize: 36 }}>{cedis(money_out)}</b><span>money out</span></p>
-      </div>
-      <div className="grid">
-        <form action={addEntry} className="card">
+      action={<div className="row"><Sheet name="money" label="Record money"><form action={addEntry} className="card">
           <h2>Record money in or out</h2>
           <p className="muted">For money collected or spent anywhere: in church, by mobile money or at a programme.</p>
           <div className="pair">
@@ -60,27 +55,26 @@ export default async function Finances({ searchParams }: { searchParams: Search 
           </div>
           <datalist id="usual">{USUAL.map((u) => <option key={u} value={u} />)}</datalist>
           <button className="btn">Add entry</button>
-        </form>
-        <div className="card">
-          <h2>Dues for {y}</h2>
-          <form action={setDuesRate} className="row"><Hidden year={String(y)} /><Field label="Yearly dues in cedis"><input name="amount" inputMode="decimal" required defaultValue={due ? due / 100 : ""} /></Field><button className="btn btn-line" style={{ alignSelf: "flex-end" }}>Save</button></form>
-          {people.length ? <details><summary>Who has paid</summary><ul className="list">{people.map((p) => { const x = paidBy.get(p.id) ?? 0; return <li key={p.id}><b>{p.first_name} {p.last_name}</b><span>{cedis(x)} paid{due ? (x >= due ? ", complete" : `, ${cedis(due - x)} left`) : ""}</span></li>; })}</ul></details> : <Empty>No members yet.</Empty>}
-        </div>
+        </form></Sheet><MonthPick month={month} now={today().slice(0, 7)} path="/office/finances" /></div>}>
+      <div className="grid money">
+        <p className="card stat indigo"><b>{cedis(opening + money_in - money_out)}</b><span>balance at the end of the month</span></p>
+        <p className="card stat"><b>{cedis(money_in)}</b><span>money in</span></p>
+        <p className="card stat"><b>{cedis(money_out)}</b><span>money out</span></p>
       </div>
       <div className="card">
         <h2>Entries</h2>
-        <div className="tablewrap"><table>
+        <div className="tablewrap"><table className="cards money-table">
           <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Recorded by</th><th scope="col" className="num">In</th><th scope="col" className="num">Out</th><th scope="col" className="num">Balance</th><th scope="col">Void</th></tr></thead>
           <tbody>
-            <tr><td>{longDate(start)}</td><td>Opening balance</td><td /><td /><td /><td className="num">{cedis(opening)}</td><td /></tr>
+            <tr><td>{longDate(start)}</td><td>Opening balance</td><td /><td /><td /><td className="num first">{cedis(opening)}</td><td /></tr>
             {entries.map((e, i) => (
               <tr key={e.id} className={e.voided_at ? "voided" : undefined}>
                 <td>{longDate(e.entry_date)}</td>
                 <td><span className="strike">{e.description}</span>{e.voided_at && <><br /><small>Voided by {name.get(e.voided_by) ?? "a former officer"}: {e.void_reason}</small></>}</td>
                 <td>{name.get(e.recorded_by) ?? "A former officer"}</td>
-                <td className="num strike">{e.kind === "income" && cedis(e.amount_pesewas)}</td>
-                <td className="num strike">{e.kind === "expense" && cedis(e.amount_pesewas)}</td>
-                <td className="num">{e.voided_at ? "" : cedis(balances[i])}</td>
+                <td className="num strike" data-sign="+">{e.kind === "income" && cedis(e.amount_pesewas)}</td>
+                <td className="num strike" data-sign="−">{e.kind === "expense" && cedis(e.amount_pesewas)}</td>
+                <td className="num after">{e.voided_at ? "" : cedis(balances[i])}</td>
                 <td>{!e.voided_at && <details><summary aria-label={`Void ${e.description}`}>Void</summary><form action={voidEntry} className="stack tight"><Hidden id={e.id} month={month} /><input name="reason" required maxLength={200} placeholder="Why?" aria-label="Reason" /><button className="btn btn-small btn-line">Void this entry</button></form></details>}</td>
               </tr>
             ))}
@@ -88,6 +82,11 @@ export default async function Finances({ searchParams }: { searchParams: Search 
         </table></div>
         <p className="muted">Entries can be voided but not edited or deleted, so there is always a record.</p>
       </div>
+        <div className="card">
+          <h2>Dues for {y}</h2>
+          <form action={setDuesRate} className="row"><Hidden year={String(y)} /><Field label="Yearly dues in cedis"><input name="amount" inputMode="decimal" required defaultValue={due ? due / 100 : ""} /></Field><button className="btn btn-line" style={{ alignSelf: "flex-end" }}>Save</button></form>
+          {people.length ? <details><summary>Who has paid</summary><ul className="list">{people.map((p) => { const x = paidBy.get(p.id) ?? 0; return <li key={p.id}><b>{p.first_name} {p.last_name}</b><span>{cedis(x)} paid{due ? (x >= due ? ", complete" : `, ${cedis(due - x)} left`) : ""}</span></li>; })}</ul></details> : <Empty>No members yet.</Empty>}
+        </div>
     </Office>
   );
 }

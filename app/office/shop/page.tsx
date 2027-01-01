@@ -3,6 +3,7 @@ import { addProduct, moveOrder, removeProduct, saveProduct, saveShop } from "@/a
 import { Office } from "@/components/office";
 import { OfficeListings, PARTS, type Row, type Seller } from "@/components/office-listings";
 import { PhotoInput } from "@/components/photo-input";
+import { Sheet } from "@/components/sheet";
 import { SalesForm, SalesList } from "@/components/shop-sales";
 import { Photo } from "@/components/society";
 import { Check, Empty, Field, Hidden, type Search } from "@/components/ui";
@@ -123,10 +124,9 @@ async function Fellowship({ superAdmin, me, voidAll }: { superAdmin: boolean; me
         {open.length ? <ul className="list">{open.map((o) => <OrderRow key={o.id} o={o} />)}</ul> : <Empty>No orders waiting.</Empty>}
         {past.length > 0 && <details><summary>Finished orders, newest first</summary><ul className="list">{past.map((o) => <OrderRow key={o.id} o={o} />)}</ul></details>}
       </div>
-      <div className="grid">
-        <SalesForm products={products} from="shop" />
+      <div>
         <div className="card">
-          <h2>Latest sales in person</h2>
+          <div className="spread"><h2>Latest sales in person</h2><Sheet name="sales" label="Record sales"><SalesForm products={products} from="shop" /></Sheet></div>
           <SalesList sales={sales} from="shop" mayVoid={(s) => voidAll || s.recorded_by === me} />
           {voidAll && <p><Link href="/office/shop/money" className="textlink">Open shop finances</Link></p>}
         </div>

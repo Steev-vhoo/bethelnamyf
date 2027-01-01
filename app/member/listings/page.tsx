@@ -18,7 +18,7 @@ export default async function MyListings({ searchParams }: { searchParams: Searc
   const phone = me.member.phone ?? "";
   return (
     <Site>
-      <section className="section wrap stack">
+      <section className="section wrap stack area">
         <p className="row"><Link href="/member" className="textlink">My area</Link><Link href="/shop" className="textlink">The shop page</Link></p>
         <h1>My shop listings</h1>
         <Notice search={searchParams} />

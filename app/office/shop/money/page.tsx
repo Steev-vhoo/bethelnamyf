@@ -1,5 +1,7 @@
 import { addShopCost, voidShopCost } from "@/app/actions";
 import { Office } from "@/components/office";
+import { MonthPick } from "@/components/month-pick";
+import { Sheet } from "@/components/sheet";
 import { SalesForm, SalesList } from "@/components/shop-sales";
 import { Empty, Field, Hidden, one, type Search } from "@/components/ui";
 import { rows } from "@/lib/db";
@@ -31,22 +33,7 @@ export default async function ShopMoney({ searchParams }: { searchParams: Search
   const cards: [number, string][] = [[sales, s.refunds ? `sales, after ${cedis(s.refunds)} given back` : "sales"], [s.costs, "costs"], ...(s.other ? [[s.other, "other money in"] as [number, string]] : []), [sales - s.costs, "profit this month"], [s.opening + sales + s.other - s.costs - s.transfers, "shop money at the end of the month"]];
   return (
     <Office title="Shop finances" intro={`${MONTHS[m - 1]} ${y}. Kept apart from fellowship money.`} current="/office/shop/money" search={searchParams}
-      action={<form className="row"><Field label="Month"><input name="month" type="month" defaultValue={month} /></Field><button className="btn btn-dark" style={{ alignSelf: "flex-end" }}>Show</button></form>}>
-      <div className="grid grid-four">{cards.map(([n, t]) => <p key={t} className="card stat"><b style={{ fontSize: 34 }}>{cedis(n)}</b><span>{t}</span></p>)}</div>
-      <div className="grid">
-        <SalesForm products={products} from="money" />
-        <div className="card">
-          <h2>Sales in person</h2>
-          <SalesList sales={byHand} from="money" month={month} mayVoid={() => true} />
-        </div>
-      </div>
-      <div className="grid">
-        <div className="card">
-          <h2>What sold</h2>
-          {sellers.length ? <ul className="list">{sellers.map((x) => <li key={x.name}><span><b>{x.name}</b>, {x.sold} sold</span><b>{cedis(x.amount)}</b></li>)}</ul> : <Empty>No items this month.</Empty>}
-          <p className="muted">Orders on the site count once they’re marked as paid. The rest comes from the sales you record. Sales recorded only as a total aren’t listed here, but they’re in the sums above.</p>
-        </div>
-        <form action={addShopCost} className="card">
+      action={<div className="row"><Sheet name="sales" label="Record sales"><SalesForm products={products} from="money" /></Sheet><Sheet name="cost" label="Add a cost or other money" line><form action={addShopCost} className="card">
           <h2>Add a cost or other money</h2>
           <div className="pair">
             <Field label="Date"><input name="entry_date" type="date" required defaultValue={month === today().slice(0, 7) ? today() : start} /></Field>
@@ -56,16 +43,27 @@ export default async function ShopMoney({ searchParams }: { searchParams: Search
           <Field label="Amount in cedis"><input name="amount" inputMode="decimal" required placeholder="0.00" /></Field>
           <p className="muted small">When you give money to the fellowship, ask a finance officer to add it to Finances as money in.</p>
           <button className="btn">Add</button>
-        </form>
+        </form></Sheet><MonthPick month={month} now={today().slice(0, 7)} path="/office/shop/money" /></div>}>
+      <div className="grid grid-four money">{cards.map(([n, t]) => <p key={t} className={`card stat ${t.startsWith("shop money") ? "indigo" : ""}`}><b>{cedis(n)}</b><span>{t}</span></p>)}</div>
+      <div className="grid">
+        <div className="card">
+          <h2>Sales in person</h2>
+          <SalesList sales={byHand} from="money" month={month} mayVoid={() => true} />
+        </div>
+        <div className="card">
+          <h2>What sold</h2>
+          {sellers.length ? <ul className="list">{sellers.map((x) => <li key={x.name}><span><b>{x.name}</b>, {x.sold} sold</span><b>{cedis(x.amount)}</b></li>)}</ul> : <Empty>No items this month.</Empty>}
+          <p className="muted">Orders on the site count once they’re marked as paid. The rest comes from the sales you record. Sales recorded only as a total aren’t listed here, but they’re in the sums above.</p>
+        </div>
       </div>
       <div className="card">
         <h2>Costs and other money</h2>
-        {costs.length ? <div className="tablewrap"><table>
+        {costs.length ? <div className="tablewrap"><table className="cards cost-table">
           <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Type</th><th scope="col" className="num">Amount</th><th scope="col">Void</th></tr></thead>
           <tbody>{costs.map((c) => (
             <tr key={c.id} className={c.voided_at ? "voided" : undefined}>
               <td>{longDate(c.entry_date)}</td><td><span className="strike">{c.description}</span>{c.voided_at && <><br /><small>Voided: {c.void_reason}</small></>}</td>
-              <td>{KIND[c.kind]}</td><td className="num strike">{cedis(c.amount_pesewas)}</td>
+              <td>{KIND[c.kind]}</td><td className="num strike" data-sign={c.kind === "income" ? "+" : "−"}>{cedis(c.amount_pesewas)}</td>
               <td>{!c.voided_at && <details><summary aria-label={`Void ${c.description}`}>Void</summary><form action={voidShopCost} className="stack tight"><Hidden id={c.id} month={month} /><input name="reason" required maxLength={200} placeholder="Why?" aria-label="Reason" /><button className="btn btn-small btn-line">Void this entry</button></form></details>}</td>
             </tr>
           ))}</tbody>

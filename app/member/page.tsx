@@ -2,10 +2,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { replyToPart, saveMyProfile, setComing, signOut } from "@/app/actions";
 import { VerseCard } from "@/components/daily-verse";
+import { Sheet } from "@/components/sheet";
 import { Site } from "@/components/site";
 import { Badge } from "@/components/stars";
 import { Check, DateTile, Empty, Hidden, Notice, PersonFields, type Search } from "@/components/ui";
-import { cedis, longDate, time, today, when } from "@/lib/format";
+import { birthday, cedis, longDate, time, today, when } from "@/lib/format";
 import { BADGES, badgesFor, finished, stars } from "@/lib/quiz";
 import { myRuns } from "@/lib/quiz-runs";
 import { requireUser } from "@/lib/session";
@@ -21,7 +22,7 @@ export default async function Member({ searchParams }: { searchParams: Search })
   const m = me.member;
   const head = (
     <>
-      <div className="spread"><h1>Welcome, {m.first_name}</h1><form action={signOut}><button className="btn btn-line">Sign out</button></form></div>
+      <div className="spread"><h1>Welcome, {m.first_name}</h1><form action={signOut} className="wide-only"><button className="btn btn-line">Sign out</button></form></div>
       <Notice search={searchParams} />
     </>
   );
@@ -57,8 +58,18 @@ export default async function Member({ searchParams }: { searchParams: Search })
   const left = Math.max(0, (dues?.due_pesewas ?? 0) - (dues?.paid_pesewas ?? 0));
   return (
     <Site>
-      <section className="section wrap stack">
-        {head}
+      <section className="section wrap stack area">
+        <div className="card indigo me">
+          <span className="me-face" aria-hidden="true">{m.first_name[0]}</span>
+          <div className="grow"><h1>Welcome, {m.first_name}</h1>{m.team && <p>{m.team} team</p>}</div>
+          <form action={signOut} className="wide-only"><button className="btn btn-ghost">Sign out</button></form>
+          <ul>
+            <li><Link href="/challenges"><b>{points.p}</b>points this month</Link></li>
+            <li><a href="#badges"><b>{collected}</b>{collected === 1 ? "star" : "stars"}</a></li>
+            <li><a href="#dues"><b>{dues?.due_pesewas ? (left ? cedis(left) : "Paid") : "–"}</b>{dues?.due_pesewas && left ? "dues left" : "dues"}</a></li>
+          </ul>
+        </div>
+        <Notice search={searchParams} />
         <VerseCard date={today()} />
         <div className="grid">
           {next && (
@@ -88,7 +99,7 @@ export default async function Member({ searchParams }: { searchParams: Search })
           </div>
         </div>
         <div className="grid">
-          <div className="card">
+          <div className="card" id="dues">
             <h2>My dues</h2>
             {dues?.due_pesewas ? <><h3>{left ? `${cedis(left)} due` : "Paid in full"}</h3><p>You have paid {cedis(dues.paid_pesewas)} of {cedis(dues.due_pesewas)} for {year}. Only you and the finance officers can see this.</p></> : <Empty>Dues for {year} have not been set yet.</Empty>}
             {payments.length > 0 && <details><summary>See my payments</summary><ul className="list">{payments.map((p) => <li key={p.id}><span>{longDate(p.entry_date)}, for {p.dues_year}</span><b>{cedis(p.amount_pesewas)}</b></li>)}</ul></details>}
@@ -118,14 +129,15 @@ export default async function Member({ searchParams }: { searchParams: Search })
         </div>
         <div className="card">
           <h2>My profile</h2>
-          <form action={saveMyProfile} className="form">
+          <p>{m.phone ?? "No phone number"}. Birthday: {birthday(m.birth_day, m.birth_month)}.</p>
+          <div><Sheet name="profile" label="Change my profile" line><h2>My profile</h2><form action={saveMyProfile} className="form">
             <PersonFields p={m} />
             <Check name="feature_birthday" checked={m.feature_birthday}>Feature my birthday on the home page</Check>
             <Check name="photo_consent" checked={m.photo_consent}>I’m happy to appear in photo albums</Check>
             <Check name="lesson_emails" checked={m.lesson_emails}>Email me about lessons from reading challenges</Check>
             <Check name="listing_emails" checked={m.listing_emails}>Email me about shop listings</Check>
             <button className="btn">Save my profile</button>
-          </form>
+          </form></Sheet></div>
         </div>
       </section>
     </Site>

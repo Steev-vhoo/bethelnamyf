@@ -42,17 +42,16 @@ export default async function Access({ searchParams }: { searchParams: Search })
             return (
               <li key={uid}>
                 <b className="grow">{who}{uid === me.userId && " (you)"}</b>
-                {me.superAdmin || !high ? (
+                <span className={`badge ${role === "member" ? "" : "badge-wait"}`}>{ROLES.find(([r]) => r === role)![1]}</span>
+                {!me.superAdmin && PERMS.map(([perm, label]) => role !== "member" && (role === "super_admin" || perms.some((x) => x.user_id === uid && x.permission === perm)) && <span key={perm} className="badge">{label}</span>)}
+                {(me.superAdmin || !high) && <details className="wide"><summary aria-label={`Change access for ${who}`}>Change</summary><div className="stack tight">
                   <form action={setRole} className="row"><Hidden id={uid} /><select name="role" defaultValue={role} aria-label={`Role for ${who}`} style={{ width: 160 }}>{ROLES.filter(([r]) => me.superAdmin || r === "member" || r === "executive").map(([r, t]) => <option key={r} value={r}>{t}</option>)}</select><button className="btn btn-small btn-line">Save</button></form>
-                ) : <span className="badge">{ROLES.find(([r]) => r === role)![1]}</span>}
-                {PERMS.map(([perm, label]) => {
-                  if (role === "super_admin") return <span key={perm} className="badge">{label}: always</span>;
-                  if (role === "member") return null;
-                  const has = perms.some((x) => x.user_id === uid && x.permission === perm);
-                  return me.superAdmin
-                    ? <form key={perm} action={setPermission}><Hidden id={uid} permission={perm} grant={has ? "no" : "yes"} /><button className={`btn btn-small ${has ? "here" : "btn-line"}`} aria-label={`${has ? "Remove" : "Give"} ${label}: ${who}`}>{has ? `✓ ${label}` : `Give ${label.toLowerCase()}`}</button></form>
-                    : has && <span key={perm} className="badge">{label}</span>;
-                })}
+                  {me.superAdmin && role === "super_admin" && <p className="muted small">A super admin can always open fellowship finances, the shop and shop finances.</p>}
+                  {me.superAdmin && (role === "executive" || role === "admin") && <div className="row">{PERMS.map(([perm, label]) => {
+                    const has = perms.some((x) => x.user_id === uid && x.permission === perm);
+                    return <form key={perm} action={setPermission}><Hidden id={uid} permission={perm} grant={has ? "no" : "yes"} /><button className={`btn btn-small ${has ? "here" : "btn-line"}`} aria-label={`${has ? "Remove" : "Give"} ${label}: ${who}`}>{has ? `✓ ${label}` : `Give ${label.toLowerCase()}`}</button></form>;
+                  })}</div>}
+                </div></details>}
               </li>
             );
           })}

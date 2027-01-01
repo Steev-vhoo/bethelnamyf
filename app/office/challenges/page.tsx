@@ -3,6 +3,7 @@ import { addChallenge } from "@/app/actions";
 import { Office } from "@/components/office";
 import { Empty, Field, type Search } from "@/components/ui";
 import { Way } from "@/components/way";
+import { Sheet } from "@/components/sheet";
 import { rows } from "@/lib/db";
 import { longDate, today } from "@/lib/format";
 import { requireExecutive } from "@/lib/session";
@@ -26,17 +27,14 @@ export default async function OfficeChallenges({ searchParams }: { searchParams:
           </li>
   );
   return (
-    <Office title="Challenges" intro="Readings and quizzes for members. Points go to their teams." current="/office/challenges" search={searchParams} action={<Link href="/office/challenges/import" className="btn btn-line">Add a bank</Link>}>
-      <details className="card"><summary>Add a challenge</summary>
-        <form action={addChallenge} className="form">
+    <Office title="Challenges" intro="Readings and quizzes for members. Points go to their teams." current="/office/challenges" search={searchParams} action={<div className="row"><Sheet name="challenge" label="Add a challenge"><h2>Add a challenge</h2><form action={addChallenge} className="form">
           <Field label="Type"><select name="kind"><option value="reading">Reading, one for each day</option><option value="quiz">Quiz</option></select></Field>
           <Field label="Who takes part" hint="A team shares one set of answers, worth 20 points each"><select name="mode" defaultValue={"either"}><option value="either">Individual or team, members choose</option><option value="solo">Individual only</option><option value="team">Team only</option></select></Field>
           <Field label="Title"><input name="title" required maxLength={80} /></Field>
           <Field label="Short description"><input name="summary" maxLength={300} /></Field>
           <div className="pair"><Field label="Starts"><input name="starts_on" type="date" required defaultValue={today()} /></Field><Field label="Ends" hint="Leave empty to keep it open"><input name="ends_on" type="date" /></Field></div>
           <button className="btn">Add as a draft</button>
-        </form>
-      </details>
+        </form></Sheet><Link href="/office/challenges/import" className="btn btn-line">Add a bank</Link></div>}>
       <div className="card">
         {now.length ? <ul className="list">{now.map(line)}</ul> : <Empty>No challenges now or coming.</Empty>}
         {past.length > 0 && <details><summary>Finished ({past.length})</summary><ul className="list">{past.toReversed().map(line)}</ul></details>}
