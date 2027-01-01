@@ -1,11 +1,13 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { Art, Edge, Ribbon, type Drawing } from "@/components/art";
+import { BrandIcon } from "@/components/brand-icon";
 import { Clip } from "@/components/clip";
 import { Countdown } from "@/components/countdown";
 import { DailyVerse } from "@/components/daily-verse";
 import { Goods } from "@/components/goods";
 import { HeroVideo } from "@/components/hero-video";
+import { Icon } from "@/components/icon";
 import { Motion } from "@/components/motion";
 import { ShowCard } from "@/components/show-card";
 import { Site } from "@/components/site";
@@ -97,7 +99,7 @@ export default async function Home() {
             <p className="tag">Who we are</p>
             <h2 className="big">{first.name}</h2>
             {first.about && <p className="lead">{first.about}</p>}
-            {first.meets && <p><b>When we meet:</b> {first.meets}</p>}
+            {first.meets && <p className="meets"><Icon of="clock" /><span><b>When we meet:</b> {first.meets}</span></p>}
             <div className="row"><Link href={`/societies/${first.slug}`} className="btn">About {first.name}</Link><Directions s={first} /></div>
           </div>
         </section>
@@ -116,8 +118,8 @@ export default async function Home() {
         <div className="wrap stack">
           <h2 className="big centre">Our societies</h2>
           <div className="societies">
-            {societies.map((s) => <Link key={s.id} href={`/societies/${s.slug}`} className="society-card"><b>{s.name}</b><span>{s.circuit}</span><i>Visit</i></Link>)}
-            <div className="society-card society-next"><b>Is your society next?</b><span>Get your own page here. Speak to any Bethel MYF executive.</span><Link href="/about#start">How to start a fellowship</Link></div>
+            {societies.map((s) => <Link key={s.id} href={`/societies/${s.slug}`} className="society-card"><b>{s.name}</b><span>{s.circuit}</span><i>Visit<Icon of="next" /></i></Link>)}
+            <div className="society-card society-next"><b>Is your society next?</b><span>Get your own page here. Speak to any Bethel MYF executive.</span><Link href="/about#start">How to start a fellowship<Icon of="next" /></Link></div>
           </div>
         </div>
       </section>
@@ -127,7 +129,7 @@ export default async function Home() {
       <section className="section wrap stack">
         <h2 className="big centre">Coming up</h2>
         {coming.length ? (
-          <ul className="shows">
+          <ul className="shows swipe">
             {coming.map((p, i) => (
               <ShowCard key={p.id} p={p} n={i}>
                 <Link href="/programmes" className="btn btn-small" aria-label={`I’m coming: ${p.title}, ${longDate(p.held_on)}`}>I’m coming</Link>
@@ -135,7 +137,7 @@ export default async function Home() {
             ))}
           </ul>
         ) : <p className="centre">New dates will be here soon.</p>}
-        <p className="centre"><Link href="/programmes" className="btn">All programmes</Link></p>
+        <p className="centre"><Link href="/programmes" className="btn"><Icon of="calendar" />All programmes</Link></p>
       </section>
 
       {next && <>
@@ -155,7 +157,7 @@ export default async function Home() {
         <section className="section wrap">
           <div className="panel gold call">
             <Art of="triangle" />
-            <div className="stack start"><p className="row kind"><Way mode={challenge.mode} /><span>Take the challenge</span></p><h2 className="big">{challenge.title}</h2>{challenge.summary && <p className="lead">{challenge.summary}</p>}<Link href="/challenges" className="btn btn-dark">Join in</Link></div>
+            <div className="stack start"><p className="row kind"><Way mode={challenge.mode} /><span>Take the challenge</span></p><h2 className="big">{challenge.title}</h2>{challenge.summary && <p className="lead">{challenge.summary}</p>}<Link href="/challenges" className="btn btn-dark"><Icon of="trophy" />Join in</Link></div>
           </div>
         </section>
       )}
@@ -163,18 +165,18 @@ export default async function Home() {
       {products.length > 0 && (
         <section className="section wrap stack">
           <h2 className="big centre">From our shop</h2>
-          <Goods products={products}>{(p) => <Link href="/shop" className="btn btn-small" aria-label={`See ${p.name} in the shop`}>{p.options.some((o) => o.stock) ? "Get yours" : "Sold out"}</Link>}</Goods>
-          <p className="centre"><Link href="/shop" className="btn btn-dark">Visit the shop</Link></p>
+          <Goods products={products} swipe>{(p) => <Link href="/shop" className="btn btn-small" aria-label={`See ${p.name} in the shop`}>{p.options.some((o) => o.stock) ? "Get yours" : "Sold out"}</Link>}</Goods>
+          <p className="centre"><Link href="/shop" className="btn btn-dark"><Icon of="bag" />Visit the shop</Link></p>
         </section>
       )}
 
       <section className="section wrap stack">
         <h2 className="big">Bethel in numbers</h2>
         <div className="grid grid-small">
-          <p className="stat"><b>{stats.members}</b><span>{stats.members === 1 ? "member" : "members"}</span></p>
-          <p className="stat"><b>{stats.joined_this_year}</b><span>joined this year</span></p>
-          <p className="stat"><b>{stats.programmes_this_year}</b><span>{stats.programmes_this_year === 1 ? "programme" : "programmes"} this year</span></p>
-          <p className="stat"><b>{stats.last_attendance}</b><span>members at our last programme</span></p>
+          <p className="stat"><Icon of="people" /><b>{stats.members}</b><span>{stats.members === 1 ? "member" : "members"}</span></p>
+          <p className="stat"><Icon of="person" /><b>{stats.joined_this_year}</b><span>joined this year</span></p>
+          <p className="stat"><Icon of="calendar" /><b>{stats.programmes_this_year}</b><span>{stats.programmes_this_year === 1 ? "programme" : "programmes"} this year</span></p>
+          <p className="stat"><Icon of="tick" /><b>{stats.last_attendance}</b><span>members at our last programme</span></p>
         </div>
       </section>
 
@@ -200,13 +202,13 @@ export default async function Home() {
         <div className="wrap stack">
           <h2 className="big centre">Get involved</h2>
           <div className="grid">
-            <div className="card white"><h3>Come on Sunday</h3><p className="grow">{first?.meets ? `${first.meets}. ` : ""}Bring a Bible, and bring a friend.</p><p><Link href="/programmes" className="btn btn-dark">See programmes</Link></p></div>
-            <div className="card white"><h3>Become a member</h3><p className="grow">Say you’re coming, take a part in programmes and keep up with your dues.</p><p><Link href={me ? "/member" : "/join"} className="btn btn-dark">{me ? "My area" : "Join Bethel MYF"}</Link></p></div>
-            <div className="card white"><h3>Stay close</h3><p className="grow">Follow us, or sign in to join the WhatsApp group.</p>
+            <div className="card white"><h3><Icon of="calendar" />Come on Sunday</h3><p className="grow">{first?.meets ? `${first.meets}. ` : ""}Bring a Bible, and bring a friend.</p><p><Link href="/programmes" className="btn btn-dark">See programmes</Link></p></div>
+            <div className="card white"><h3><Icon of="person" />Become a member</h3><p className="grow">Say you’re coming, take a part in programmes and keep up with your dues.</p><p><Link href={me ? "/member" : "/join"} className="btn btn-dark">{me ? "My area" : "Join Bethel MYF"}</Link></p></div>
+            <div className="card white"><h3><Icon of="chat" />Stay close</h3><p className="grow">Follow us, or sign in to join the WhatsApp group.</p>
               <div className="row">
-                {link("facebook") && <a className="btn btn-dark btn-small" href={link("facebook")}>Facebook</a>}
-                {link("tiktok") && <a className="btn btn-dark btn-small" href={link("tiktok")}>TikTok</a>}
-                <Link className="btn btn-dark btn-small" href="/member">WhatsApp</Link>
+                {link("facebook") && <a className="btn btn-dark btn-small" href={link("facebook")}><BrandIcon of="facebook" />Facebook</a>}
+                {link("tiktok") && <a className="btn btn-dark btn-small" href={link("tiktok")}><BrandIcon of="tiktok" />TikTok</a>}
+                <Link className="btn btn-dark btn-small" href="/member"><BrandIcon of="whatsapp" />WhatsApp</Link>
               </div>
             </div>
           </div>
@@ -216,7 +218,7 @@ export default async function Home() {
       <Edge to="white" />
       <section className="section wrap faq">
         <div className="stack start"><p className="tag">Good to know</p><h2 className="big">Questions people ask</h2></div>
-        <div>{QUESTIONS.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
+        <div>{QUESTIONS.map(([q, a]) => <details key={q}><summary>{q}<Icon of="down" /></summary><p>{a}</p></details>)}</div>
       </section>
 
       <PhotoStrip pictures={strip} />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore } from "react";
+import { BrandIcon } from "./brand-icon";
 import { Icon } from "./icon";
 
 const never = () => () => {};
@@ -41,17 +42,15 @@ export function Share({ url, picture, story, name, text, icons }: { url: string;
   );
   return (
     <div className="share">
-      <div className="row">
-        {phone && <button type="button" className="btn" onPointerDown={early} onClick={share}>Share</button>}
-        <a className={phone ? "btn btn-white" : "btn"} href={picture} download={`${name}.png`}>Download picture</a>
-        <a className="btn btn-white" href={story} download={`${name}-status.png`}>Download for status</a>
+      <div className="share-links">
+        {phone && <button type="button" onPointerDown={early} onClick={share}><i><Icon of="share" /></i>Share</button>}
+        <a href={picture} download={`${name}.png`} aria-label="Download picture"><i><Icon of="download" /></i>Picture</a>
+        <a href={story} download={`${name}-status.png`} aria-label="Download for status"><i><Icon of="phone-down" /></i>Status</a>
+        <a href={`https://wa.me/?text=${q(`${text}\n${url}`)}`} target="_blank" rel="noopener noreferrer"><i><BrandIcon of="whatsapp" /></i>WhatsApp</a>
+        <a href={`https://www.facebook.com/sharer/sharer.php?u=${q(url)}`} target="_blank" rel="noopener noreferrer"><i><BrandIcon of="facebook" /></i>Facebook</a>
+        <a href={`https://twitter.com/intent/tweet?text=${q(text)}&url=${q(url)}`} target="_blank" rel="noopener noreferrer"><i><BrandIcon of="x" /></i>X</a>
+        <button type="button" onClick={copy} aria-label="Copy the verse"><i><Icon of="copy" /></i>Copy</button>
       </div>
-      <p className="row share-links">
-        <a href={`https://wa.me/?text=${q(`${text}\n${url}`)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-        <a href={`https://www.facebook.com/sharer/sharer.php?u=${q(url)}`} target="_blank" rel="noopener noreferrer">Facebook</a>
-        <a href={`https://twitter.com/intent/tweet?text=${q(text)}&url=${q(url)}`} target="_blank" rel="noopener noreferrer">X</a>
-        <button type="button" onClick={copy}>Copy the verse</button>
-      </p>
       <p role="status" className="small">{note}</p>
     </div>
   );

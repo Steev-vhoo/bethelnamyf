@@ -1,3 +1,4 @@
+import { Icon } from "./icon";
 import { rows } from "@/lib/db";
 import type { Officer, Picture, Society } from "@/lib/types";
 
@@ -9,7 +10,7 @@ export const albumOf = (id: string, most: number) =>
   rows<Picture>`select id, alt from pictures where society_id = ${id} and in_album order by created_at desc limit ${most}`;
 
 export const Directions = ({ s, className = "btn btn-line" }: { s: Society; className?: string }) =>
-  s.map_url && <a href={s.map_url} className={className} target="_blank" rel="noopener noreferrer">Get directions</a>;
+  s.map_url && <a href={s.map_url} className={className} target="_blank" rel="noopener noreferrer"><Icon of="pin" />Get directions</a>;
 
 export function Theme({ s }: { s: Society }) {
   if (!s.theme) return null;

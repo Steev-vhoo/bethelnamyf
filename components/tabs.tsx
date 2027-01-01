@@ -28,8 +28,8 @@ function Panel({ label, icon, title, places, here, big, leave }: { label: string
   );
 }
 
-/** The bar along the bottom of a phone. quick is what the plus button offers, if there is one. */
-export function Tabs({ places, quick, more }: { places: Place[]; quick?: Place[]; more: Place[] }) {
+/** The bar along the bottom of a phone. quick is what the plus button offers, if there is one. out is for somebody signed out. */
+export function Tabs({ places, quick, more, out }: { places: Place[]; quick?: Place[]; more: Place[]; out?: boolean }) {
   const path = usePathname();
   const here = (href: string) => path === href || (!["/", "/office", "/member", "/office/shop"].includes(href) && path.startsWith(`${href}/`));
   const tab = ([href, t, i]: Place) => <Link key={href} href={href} aria-current={here(href) ? "page" : undefined}><Icon of={i} /><span>{t}</span></Link>;
@@ -38,7 +38,7 @@ export function Tabs({ places, quick, more }: { places: Place[]; quick?: Place[]
       {places.slice(0, 2).map(tab)}
       {quick && <Panel big label="Add" icon="plus" title="Add something" places={quick} />}
       {places.slice(2).map(tab)}
-      <Panel label="More" icon="more" title="More" places={more} here={here} leave />
+      <Panel label="More" icon="more" title="More" places={more} here={here} leave={!out} />
     </nav>
   );
 }

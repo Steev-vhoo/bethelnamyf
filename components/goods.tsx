@@ -5,9 +5,9 @@ import { Art, type Drawing } from "./art";
 
 const DRAWN: Drawing[] = ["shell", "arcs", "chain", "triangle"];
 
-/** Things for sale. children is what goes under each one, such as the button. */
-export const Goods = ({ products, children }: { products: Product[]; children: (p: Product) => ReactNode }) => (
-  <ul className="goods">
+/** Things for sale. children is what goes under each one, such as the button. swipe puts them in a row that slides on a phone. */
+export const Goods = ({ products, swipe, children }: { products: Product[]; swipe?: boolean; children: (p: Product) => ReactNode }) => (
+  <ul className={swipe ? "goods swipe" : "goods"}>
     {products.map((p, i) => (
       <li key={p.id}>
         <div className={`good-top tone-${i % 4}`}>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Licensed } from "@/lib/bible";
 import { chapterOf } from "@/lib/verse";
+import { Icon } from "./icon";
 import { Share } from "./share";
 import { Told } from "./told";
 
@@ -23,7 +24,7 @@ export function Versions({ reference, all, date, site, first, card }: { referenc
         </div>
       )}
       <blockquote className={v.text.length > 150 ? "verse-long" : undefined}>{v.text}</blockquote>
-      <figcaption>{card ? <a href="/scripture"><b>{reference} ({v.short})</b></a> : <><b>{reference} ({v.short})</b> <a href="/scripture">{v.name}®, copyright</a></>}</figcaption>
+      <figcaption>{card ? <a href="/scripture"><b>{reference} ({v.short})</b></a> : <><b>{reference} ({v.short})</b><a href="/scripture" className="small-print" aria-label={`${v.name}, copyright notice`} title="Copyright notice"><Icon of="info" /></a></>}</figcaption>
     </figure>
     {card ? <div className="row verse-acts"><Link href={`${page}/chapter${q}`} className="btn">Read {chapterOf(reference)}</Link>{share}</div> : share}
     </>

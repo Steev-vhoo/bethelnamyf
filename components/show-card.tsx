@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { longDate, tileParts, weekday, when } from "@/lib/format";
 import type { Programme } from "@/lib/types";
 import { Art, type Drawing } from "./art";
+import { Icon } from "./icon";
 import { PopUp } from "./pop-up";
 import { Photo } from "./society";
 
@@ -31,8 +32,8 @@ export function ShowCard({ p, n, children }: { p: Programme; n: number; children
         </div>
       </PopUp>
       {p.summary && <p>{p.summary}</p>}
-      <p className="small show-when"><b>{[when(p), p.venue].filter(Boolean).join(", ")}</b></p>
-      <div className="show-foot">{children}<span className="show-cue" aria-hidden="true">See details</span></div>
+      <p className="facts show-when">{when(p) && <span><Icon of="clock" />{when(p)}</span>}{p.venue && <span><Icon of="pin" />{p.venue}</span>}</p>
+      <div className="show-foot">{children}<span className="show-cue" aria-hidden="true">Details<Icon of="next" /></span></div>
     </li>
   );
 }

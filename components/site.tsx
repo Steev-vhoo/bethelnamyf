@@ -5,6 +5,7 @@ import { today } from "@/lib/format";
 import type { SiteLink, Society } from "@/lib/types";
 import { rows } from "@/lib/db";
 import { Edge } from "./art";
+import { BrandIcon } from "./brand-icon";
 import { Directions } from "./society";
 import { Tabs, type Place } from "./tabs";
 import { Logos } from "./ui";
@@ -20,7 +21,7 @@ export async function Site({ current, children }: { current?: string; children: 
   return (
     <>
       <a href="#main" className="skip">Skip to the page</a>
-      <header className={me ? "top top-in" : "top"}>
+      <header className={me ? "top top-in" : "top top-in top-out"}>
         <div className="wrap spread">
           <Link href="/" className="brand"><Logos fold /><span>Bethel NA MYF</span></Link>
           <nav aria-label="Main">
@@ -37,6 +38,11 @@ export async function Site({ current, children }: { current?: string; children: 
             <Logos size={56} />
             <p className="society">The Methodist Church Ghana<br />New Aplaku Circuit<br /><span>Bethel Society MYF</span></p>
             <p>Young people growing in faith, serving others and enjoying life together.</p>
+            <div className="row social">
+              <a href={url("whatsapp") ?? "/member"} aria-label="WhatsApp group"><BrandIcon of="whatsapp" /></a>
+              {url("facebook") && <a href={url("facebook")} aria-label="Facebook"><BrandIcon of="facebook" /></a>}
+              {url("tiktok") && <a href={url("tiktok")} aria-label="TikTok"><BrandIcon of="tiktok" /></a>}
+            </div>
           </div>
           <nav aria-labelledby="foot-explore">
             <h2 id="foot-explore">Explore</h2>
@@ -51,9 +57,6 @@ export async function Site({ current, children }: { current?: string; children: 
             <h2 id="foot-involved">Get involved</h2>
             {me ? <Link href="/member">My area</Link> : <><Link href="/join">Join Bethel MYF</Link><Link href="/sign-in">Sign in</Link></>}
             <Link href="/about#start">Start a fellowship</Link>
-            {url("facebook") && <a href={url("facebook")}>Facebook</a>}
-            {url("tiktok") && <a href={url("tiktok")}>TikTok</a>}
-            <a href={url("whatsapp") ?? "/member"}>WhatsApp group</a>
           </nav>
           <div className="stack start">
             <h2>Meet with us</h2>
@@ -69,8 +72,10 @@ export async function Site({ current, children }: { current?: string; children: 
           <Link href="/scripture">Bible versions</Link>
         </div>
       </footer>
-      {me && <Tabs places={[["/member", "My area", "person"], ["/programmes", "Programmes", "calendar"], ["/challenges", "Challenges", "trophy"], ["/shop", "Shop", "bag"]]}
-        more={[["/", "Home page", "home"], ["/about", "About MYF", "info"], ...(me.approved ? [["/member/listings", "My listings", "till"] as Place] : []), ...(me.executive ? [["/office", "Executive area", "key"] as Place] : [])]} />}
+      {me ? <Tabs places={[["/member", "My area", "person"], ["/programmes", "Programmes", "calendar"], ["/challenges", "Challenges", "trophy"], ["/shop", "Shop", "bag"]]}
+        more={[["/", "Home page", "home"], ["/about", "About MYF", "info"], ...(me.approved ? [["/member/listings", "My listings", "till"] as Place] : []), ...(me.executive ? [["/office", "Executive area", "key"] as Place] : [])]} />
+        : <Tabs out places={[["/", "Home", "home"], ["/programmes", "Programmes", "calendar"], ["/challenges", "Challenges", "trophy"], ["/shop", "Shop", "bag"]]}
+          more={[["/join", "Join Bethel MYF", "people"], ["/sign-in", "Sign in", "person"], ["/about", "About MYF", "info"]]} />}
     </>
   );
 }

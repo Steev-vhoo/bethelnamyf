@@ -969,3 +969,54 @@ input::-webkit-date-and-time-value { text-align: left; margin: 0; }
 @media (hover: hover) { .verse-icon:hover { background: var(--yellow); } }
 .verse-icon .icon { width: 22px; height: 22px; }
 .verse-note:empty { display: none; }
+
+/* The public pages in the same style: icons instead of underlined words */
+.share-links { display: flex; flex-wrap: wrap; gap: 14px 10px; }
+.share-links :is(a, button) { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 66px; font-size: 13px; text-decoration: none; cursor: pointer; }
+.share-links i { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--white); color: var(--indigo); }
+.share-links > :first-child i { background: var(--yellow); }
+.share-links .icon { width: 22px; height: 22px; }
+@media (hover: hover) { .share-links :is(a, button):hover i { background: var(--yellow); } }
+.verse figcaption .small-print { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -12px 0; vertical-align: middle; }
+.small-print .icon { width: 20px; height: 20px; }
+.show-cue { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+.show-cue .icon, .society-card .icon { width: 18px; height: 18px; }
+.show-when { color: inherit; font-weight: 700; }
+.society-card i, .society-next a { align-items: center; gap: 4px; text-decoration: none; }
+.society-next a { min-height: 44px; }
+.meets { display: flex; gap: 10px; }
+.meets .icon { flex: none; margin-top: 3px; }
+.faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary .icon { flex: none; box-sizing: content-box; width: 16px; height: 16px; padding: 9px; border-radius: 50%; background: var(--mist); transition: rotate .2s; }
+.faq details[open] summary .icon { rotate: 180deg; background: var(--yellow); }
+.home .stat { display: flex; flex-direction: column; gap: 6px; padding: 22px; border: 0; border-radius: 24px; background: var(--mist); }
+.home .stat > .icon { box-sizing: content-box; width: 24px; height: 24px; padding: 12px; margin-bottom: 8px; border-radius: 50%; background: var(--yellow); }
+.home .stat:nth-child(2) > .icon { background: var(--gold); } .home .stat:nth-child(3) > .icon { background: var(--blue); color: var(--white); } .home .stat:nth-child(4) > .icon { background: var(--indigo); color: var(--yellow); }
+.involved h3 { display: flex; align-items: center; gap: 12px; }
+.involved h3 .icon { flex: none; box-sizing: content-box; width: 22px; height: 22px; padding: 10px; border-radius: 14px; background: var(--yellow); }
+.involved .card:nth-child(2) h3 .icon { background: var(--gold); } .involved .card:nth-child(3) h3 .icon { background: var(--blue); color: var(--white); }
+.social { gap: 10px; }
+.social a { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: rgb(255 255 255 / .14); color: var(--white); }
+.social a:hover { background: var(--yellow); color: var(--indigo); }
+.social .icon { width: 21px; height: 21px; }
+.foot nav a:hover, .foot-end a:hover { text-decoration: none; }
+@media (max-width: 800px) {
+  .top-out nav .btn { display: inline-flex; }
+  .home .values { gap: 12px; }
+  .home .values > div { min-height: 0; padding: 22px 124px 22px 22px; border-radius: 24px !important; }
+  .home .values .art { position: absolute; right: -28px; bottom: 0; width: 150px; margin: 0; }
+  .home .values h3 { font-size: 23px; }
+  .home .grid-small:has(.stat) { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .home .stat { padding: 16px; }
+  .home .stat > .icon { width: 20px; height: 20px; padding: 10px; margin-bottom: 4px; }
+}
+/* A row that slides under the thumb, with the next card showing at the edge */
+@media (max-width: 700px) {
+  .swipe.swipe { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 14px; margin-inline: -20px; padding: 4px 20px 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 20px; scrollbar-width: none; }
+  .swipe::-webkit-scrollbar { display: none; }
+  .swipe.swipe > li { flex: 0 0 min(80%, 320px); scroll-snap-align: start; }
+  .swipe.goods > li { flex-basis: min(56%, 230px); }
+  .swipe .show-top { height: 160px; }
+}
+@media (max-width: 480px) { .share-links { display: grid; grid-template-columns: repeat(4, 1fr); align-self: stretch; } .share-links :is(a, button) { min-width: 0; } }
