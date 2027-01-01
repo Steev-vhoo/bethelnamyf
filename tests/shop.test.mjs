@@ -322,3 +322,34 @@ test("executives add and change listings for members", async () => {
   assert.ok(!(await shown()).includes(own), "and waits again after a change");
   await pool.query("delete from listings");
 });
+
+test("sales in person: recorded once, counted in the month, off the stock, and voidable", async () => {
+  const day = (await pool.query("select current_date::text as d")).rows[0].d, month = day.slice(0, 7) + "-01";
+  const put = (who, id, lines, collected = null, on = day) => as(who, "select record_sales($1, $2, 'day', null, $3, $4::jsonb)", id, on, collected, JSON.stringify(Object.entries(lines).map(([k, quantity]) => ({ option: opt[k], quantity }))));
+  const month_ = async () => (await as("finance", "select * from shop_month($1)", month))[0];
+  const sum = async () => Number((await month_()).sales);
+  const had = await left("MYF cap"), before = await sum(), a = randomUUID(), b = randomUUID();
+  for (const who of ["visitor", "member", "admin"]) await refused(put(who, a, { "MYF cap": 1 }), who, "42501");
+  await put("exec", a, { "MYF cap": 2 });
+  await put("exec", a, { "MYF cap": 2 });
+  assert.equal(await sum(), before + 9000, "from the prices, once");
+  assert.equal(await left("MYF cap"), had - 2);
+  await put("finance", b, { Notebook: 3 }, 7000);
+  assert.equal(await sum(), before + 16000, "the money counted wins");
+  assert.equal(await left("Notebook"), 0, "stock never goes below none");
+  assert.equal(Number((await as("finance", "select * from shop_sellers($1)", month)).find((x) => x.name === "Notebook").sold), 3);
+  assert.equal((await as("member", "select id from shop_sales")).length, 0, "private");
+  await refused(as("exec", "update shop_sales set amount_pesewas = 1 where id = $1 returning id", a), "editing");
+  await refused(as("exec", "select void_sales($1, 'x')", b), "a manager voiding another's", "P0002");
+  await as("finance", "select void_sales($1, 'Twice')", a);
+  await refused(as("finance", "select void_sales($1, 'Twice')", a), "voiding twice", "P0002");
+  assert.equal(await left("MYF cap"), had, "stock goes back");
+  await as("finance", "select void_sales($1, 'Test')", b);
+  assert.equal(await left("Notebook"), 0, "only what was taken goes back");
+  assert.equal(await sum(), before);
+  await refused(put("exec", randomUUID(), {}), "nothing sold", "23502");
+  await refused(put("exec", randomUUID(), {}, 100, "2999-01-01"), "the future", "23514");
+  const end = (m) => Number(m.opening) + Number(m.sales) - Number(m.refunds) - Number(m.costs) - Number(m.transfers) + Number(m.other), was = end(await month_());
+  await as("finance", "insert into shop_costs (entry_date, description, kind, amount_pesewas) values (current_date, 'In the box', 'income', 5000) returning id");
+  assert.equal(end(await month_()), was + 5000, "other money in adds to the balance");
+});

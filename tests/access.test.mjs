@@ -63,6 +63,7 @@ test("each request starts clean on a shared connection", async () => {
 });
 
 test("birthdays need consent", async () => {
+  await pool.query("update members set birth_month = extract(month from current_date) where user_id = $1", [ids.member]);
   const set = (v) => as("member", "update members set feature_birthday = $1 where user_id = $2 returning id", v, ids.member);
   const shown = async () => (await as("visitor", "select * from birthdays_this_month()")).some((x) => x.first_name === "Abena");
   assert.equal((await set(false)).length, 1);

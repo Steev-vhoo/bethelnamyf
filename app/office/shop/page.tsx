@@ -3,13 +3,14 @@ import { addProduct, moveOrder, removeProduct, saveProduct, saveShop } from "@/a
 import { Office } from "@/components/office";
 import { OfficeListings, PARTS, type Row, type Seller } from "@/components/office-listings";
 import { PhotoInput } from "@/components/photo-input";
+import { SalesForm, SalesList } from "@/components/shop-sales";
 import { Photo } from "@/components/society";
 import { Check, Empty, Field, Hidden, type Search } from "@/components/ui";
 import { rows } from "@/lib/db";
 import { cedis, longDate } from "@/lib/format";
 import { KINDS } from "@/lib/listings";
 import { requireExecutive } from "@/lib/session";
-import { orderNo, productsNow, shopSettings } from "@/lib/shop";
+import { orderNo, productsNow, salesNow, shopSettings } from "@/lib/shop";
 import type { Order, Product } from "@/lib/types";
 
 export const metadata = { title: "Shop" };
@@ -95,7 +96,7 @@ export default async function OfficeShop({ searchParams }: { searchParams: Searc
           return <Link key={p} href={p === "item" ? "/office/shop" : `/office/shop?part=${p}`} aria-current={p === part ? "page" : undefined}>{KINDS[p].many}{n > 0 && <span>{n} to check</span>}</Link>;
         })}
       </nav>
-      {part === "item" && me.can("shop_manager") && <Fellowship superAdmin={me.superAdmin} />}
+      {part === "item" && me.can("shop_manager") && <Fellowship superAdmin={me.superAdmin} me={me.userId} voidAll={me.can("shop_finances")} />}
       <OfficeListings key={part} kind={part} all={all} sellers={sellers} mine={me.member?.id} />
       {part === "item" && !me.can("shop_manager") && <p className="muted">The fellowship’s own products and orders are open only to shop managers. A super admin can add you in Roles and access.</p>}
     </Office>
@@ -103,13 +104,14 @@ export default async function OfficeShop({ searchParams }: { searchParams: Searc
 }
 
 /** The fellowship's own products, and the orders for them. */
-async function Fellowship({ superAdmin }: { superAdmin: boolean }) {
+async function Fellowship({ superAdmin, me, voidAll }: { superAdmin: boolean; me: string; voidAll: boolean }) {
   await rows`select release_old_orders()`;
-  const [orders, products, shop] = await Promise.all([
+  const [orders, products, shop, sales] = await Promise.all([
     rows<Order>`select o.*, (select json_agg(i order by i.name, i.label) from order_items i where i.order_id = o.id) as items from orders o
       where status in ('new', 'ready') or id in (select id from orders where status in ('collected', 'cancelled') order by number desc limit 30) order by number`,
     productsNow(false),
     shopSettings(),
+    salesNow(undefined, undefined, 8),
   ]);
   const open = orders.filter((o) => o.status === "new" || o.status === "ready");
   const past = orders.filter((o) => !open.includes(o)).reverse();
@@ -120,6 +122,14 @@ async function Fellowship({ superAdmin }: { superAdmin: boolean }) {
         {!shop.open && <p><b>The shop is closed, so nobody can order the fellowship’s products.</b></p>}
         {open.length ? <ul className="list">{open.map((o) => <OrderRow key={o.id} o={o} />)}</ul> : <Empty>No orders waiting.</Empty>}
         {past.length > 0 && <details><summary>Finished orders, newest first</summary><ul className="list">{past.map((o) => <OrderRow key={o.id} o={o} />)}</ul></details>}
+      </div>
+      <div className="grid">
+        <SalesForm products={products} from="shop" />
+        <div className="card">
+          <h2>Latest sales in person</h2>
+          <SalesList sales={sales} from="shop" mayVoid={(s) => voidAll || s.recorded_by === me} />
+          {voidAll && <p><Link href="/office/shop/money" className="textlink">Open shop finances</Link></p>}
+        </div>
       </div>
       <div className="grid">
         <div className="card">

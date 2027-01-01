@@ -722,3 +722,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .parts a[aria-current] { background: var(--indigo); color: var(--white); }
 .parts span { padding: 2px 10px; border-radius: 999px; background: var(--yellow); color: var(--indigo); font-size: 14px; }
 .start-row > details[open] { flex-basis: 100%; }
+
+/* Shop sales written down by hand */
+.sold-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px; gap: 12px; align-items: center; }
+.sold-row small { display: block; color: var(--muted); }

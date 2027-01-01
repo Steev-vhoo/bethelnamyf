@@ -6,6 +6,8 @@ import { requireExecutive } from "@/lib/session";
 import type { Entry, Member } from "@/lib/types";
 import { rows } from "@/lib/db";
 
+const USUAL = ["Sunday offering", "Dues", "Donation", "Welfare contribution", "From the shop", "Opening balance", "Transport", "Refreshments", "Printing", "Welfare support"];
+
 export const metadata = { title: "Finances" };
 
 export default async function Finances({ searchParams }: { searchParams: Search }) {
@@ -42,6 +44,29 @@ export default async function Finances({ searchParams }: { searchParams: Search 
         <p className="card stat"><b style={{ fontSize: 36 }}>{cedis(money_in)}</b><span>money in</span></p>
         <p className="card stat"><b style={{ fontSize: 36 }}>{cedis(money_out)}</b><span>money out</span></p>
       </div>
+      <div className="grid">
+        <form action={addEntry} className="card">
+          <h2>Record money in or out</h2>
+          <p className="muted">For money collected or spent anywhere: in church, by mobile money or at a programme.</p>
+          <div className="pair">
+            <Field label="Date"><input name="entry_date" type="date" required defaultValue={month === today().slice(0, 7) ? today() : start} /></Field>
+            <Field label="Type"><select name="kind"><option value="income">Money in</option><option value="expense">Money out</option></select></Field>
+          </div>
+          <Field label="Description"><input name="description" required maxLength={200} list="usual" placeholder="Sunday offering" /></Field>
+          <Field label="Amount in cedis"><input name="amount" inputMode="decimal" required placeholder="0.00" /></Field>
+          <div className="pair">
+            <Field label="Dues from" hint="Only for a dues payment"><select name="dues_member_id" defaultValue=""><option value="">Not dues</option>{people.map((p) => <option key={p.id} value={p.id}>{p.first_name} {p.last_name}</option>)}</select></Field>
+            <Field label="Dues year"><input name="dues_year" type="number" min={2000} max={2100} defaultValue={y} /></Field>
+          </div>
+          <datalist id="usual">{USUAL.map((u) => <option key={u} value={u} />)}</datalist>
+          <button className="btn">Add entry</button>
+        </form>
+        <div className="card">
+          <h2>Dues for {y}</h2>
+          <form action={setDuesRate} className="row"><Hidden year={String(y)} /><Field label="Yearly dues in cedis"><input name="amount" inputMode="decimal" required defaultValue={due ? due / 100 : ""} /></Field><button className="btn btn-line" style={{ alignSelf: "flex-end" }}>Save</button></form>
+          {people.length ? <details><summary>Who has paid</summary><ul className="list">{people.map((p) => { const x = paidBy.get(p.id) ?? 0; return <li key={p.id}><b>{p.first_name} {p.last_name}</b><span>{cedis(x)} paid{due ? (x >= due ? ", complete" : `, ${cedis(due - x)} left`) : ""}</span></li>; })}</ul></details> : <Empty>No members yet.</Empty>}
+        </div>
+      </div>
       <div className="card">
         <h2>Entries</h2>
         <div className="tablewrap"><table>
@@ -62,27 +87,6 @@ export default async function Finances({ searchParams }: { searchParams: Search 
           </tbody>
         </table></div>
         <p className="muted">Entries can be voided but not edited or deleted, so there is always a record.</p>
-      </div>
-      <div className="grid">
-        <form action={addEntry} className="card">
-          <h2>Add an entry</h2>
-          <div className="pair">
-            <Field label="Date"><input name="entry_date" type="date" required defaultValue={month === today().slice(0, 7) ? today() : start} /></Field>
-            <Field label="Type"><select name="kind"><option value="income">Money in</option><option value="expense">Money out</option></select></Field>
-          </div>
-          <Field label="Description"><input name="description" required maxLength={200} /></Field>
-          <Field label="Amount in cedis"><input name="amount" inputMode="decimal" required placeholder="0.00" /></Field>
-          <div className="pair">
-            <Field label="Dues from" hint="Only for a dues payment"><select name="dues_member_id" defaultValue=""><option value="">Not dues</option>{people.map((p) => <option key={p.id} value={p.id}>{p.first_name} {p.last_name}</option>)}</select></Field>
-            <Field label="Dues year"><input name="dues_year" type="number" min={2000} max={2100} defaultValue={y} /></Field>
-          </div>
-          <button className="btn">Add entry</button>
-        </form>
-        <div className="card">
-          <h2>Dues for {y}</h2>
-          <form action={setDuesRate} className="row"><Hidden year={String(y)} /><Field label="Yearly dues in cedis"><input name="amount" inputMode="decimal" required defaultValue={due ? due / 100 : ""} /></Field><button className="btn btn-line" style={{ alignSelf: "flex-end" }}>Save</button></form>
-          {people.length ? <ul className="list">{people.map((p) => { const x = paidBy.get(p.id) ?? 0; return <li key={p.id}><b>{p.first_name} {p.last_name}</b><span>{cedis(x)} paid{due ? (x >= due ? ", complete" : `, ${cedis(due - x)} left`) : ""}</span></li>; })}</ul> : <Empty>No members yet.</Empty>}
-        </div>
       </div>
     </Office>
   );

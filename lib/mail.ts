@@ -34,10 +34,16 @@ export async function sendCode(to: string, code: string) {
 
 const safe = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** For emails sent after the page has answered, so a slow or failed one never stops the work itself. */
+export const quietly = async (what: string, work: () => Promise<unknown>) => {
+  if (!mailReady) return;
+  try { await work(); } catch (e) { console.error(`${what} not sent:`, (e as { code?: string }).code ?? (e as Error).name); }
+};
+
 /** A short message with one button. Everything in it may have been typed by somebody, so it is made safe here. */
-export async function sendNote(to: string, m: { subject: string; lines: string[]; button: [label: string, path: string] }) {
+export async function sendNote(to: string, m: { subject: string; lines: string[]; about: "lessons" | "shop listings"; button: [label: string, path: string] }) {
   const [label, path] = m.button, link = siteUrl + path;
-  const stop = "To stop emails about lessons, untick them under My profile in My area.";
+  const stop = `To stop emails about ${m.about}, untick them under My profile in My area.`;
   await post.sendMail({
     from: EMAIL_FROM || `Bethel MYF <${SMTP_USER}>`,
     to,

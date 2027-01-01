@@ -12,6 +12,7 @@ import { readBank } from "@/lib/bank";
 import { readCalendar } from "@/lib/calendar";
 import { isId, toPesewas, today } from "@/lib/format";
 import { tellReviewers, tellWriter } from "@/lib/lesson-mail";
+import { tellAboutListing } from "@/lib/listing-mail";
 import { mailProblem, mailReady, sendCode } from "@/lib/mail";
 import { MESSAGES, finish, settle, type DbError } from "@/lib/messages";
 import { getMe, requireExecutive, requireUser } from "@/lib/session";
@@ -156,7 +157,7 @@ export async function saveMyProfile(f: FormData) {
   const me = await requireUser();
   const d = details(f);
   const error = await change(rows`update members set first_name = ${d.first_name}, last_name = ${d.last_name}, phone = ${d.phone},
-    birth_day = ${d.birth_day}, birth_month = ${d.birth_month}, feature_birthday = ${d.feature_birthday}, photo_consent = ${d.photo_consent}, lesson_emails = ${on(f, "lesson_emails")}
+    birth_day = ${d.birth_day}, birth_month = ${d.birth_month}, feature_birthday = ${d.feature_birthday}, photo_consent = ${d.photo_consent}, lesson_emails = ${on(f, "lesson_emails")}, listing_emails = ${on(f, "listing_emails")}
     where user_id = ${me.userId} returning id`);
   settle("/member", error);
 }
@@ -506,14 +507,19 @@ export async function removeOfficer(f: FormData) {
 /** The part of the admin shop that a listing is in. */
 const shopPart = (f: FormData) => `/office/shop${["business", "service"].includes(text(f, "kind")) ? `?part=${text(f, "kind")}` : ""}`;
 
+/** Where a listing stands, as the person making the change sees it. */
+const listingNow = async (which: string) => (await rows<{ status: string }>`select status from listings where id = ${which}`)[0]?.status;
+
 /** An executive adds or changes a listing for a member. */
 export async function officeSaveListing(f: FormData) {
   await requireExecutive();
-  const back = shopPart(f), old = f.has("id");
+  const back = shopPart(f), old = f.has("id"), which = old ? id(f) : randomUUID();
   if (!on(f, "agreed")) finish(back, "check");
   const data = await photoFrom(f, back);
-  const error = await attempt(rows`select office_save_listing(${old ? id(f) : randomUUID()}, ${old ? null : text(f, "owner")}, ${old ? num(f, "seen") : null}, ${text(f, "kind")}, ${text(f, "name")},
+  const was = await listingNow(which);
+  const error = await attempt(rows`select office_save_listing(${which}, ${old ? null : text(f, "owner")}, ${old ? num(f, "seen") : null}, ${text(f, "kind")}, ${text(f, "name")},
     ${text(f, "about").replace(/\r\n/g, "\n")}, ${orNull(f, "price")}, ${orNull(f, "place")}, ${text(f, "phone")}, ${data}, ${on(f, "no_picture")})`);
+  if (!error && was !== await listingNow(which)) after(() => tellAboutListing(which));
   settle(back, error, old ? "saved" : "added");
 }
 
@@ -523,8 +529,11 @@ export async function saveListing(f: FormData) {
   if (!me.approved) redirect("/member");
   if (!on(f, "agreed")) finish(back, "check");
   const data = await photoFrom(f, back);
-  const error = await attempt(rows`select save_listing(${f.has("id") ? id(f) : randomUUID()}, ${text(f, "kind")}, ${text(f, "name")}, ${text(f, "about").replace(/\r\n/g, "\n")},
+  const which = f.has("id") ? id(f) : randomUUID(), was = await listingNow(which);
+  const error = await attempt(rows`select save_listing(${which}, ${text(f, "kind")}, ${text(f, "name")}, ${text(f, "about").replace(/\r\n/g, "\n")},
     ${orNull(f, "price")}, ${orNull(f, "place")}, ${text(f, "phone")}, ${data}, ${on(f, "no_picture")})`);
+  // A change to one already waiting is not news.
+  if (!error && was !== "waiting") after(() => tellAboutListing(which));
   settle(back, error, "listed");
 }
 
@@ -540,8 +549,10 @@ export async function removeListing(f: FormData) {
 
 export async function reviewListing(f: FormData) {
   await requireExecutive();
-  const approve = f.get("approve") === "yes";
-  settle(shopPart(f), await attempt(rows`select review_listing(${id(f)}, ${num(f, "seen")}, ${approve}, ${text(f, "note")})`), approve ? "listingok" : "listingback");
+  const approve = f.get("approve") === "yes", which = id(f);
+  const error = await attempt(rows`select review_listing(${which}, ${num(f, "seen")}, ${approve}, ${text(f, "note")})`);
+  if (!error) after(() => tellAboutListing(which));
+  settle(shopPart(f), error, approve ? "listingok" : "listingback");
 }
 
 export async function placeOrder(f: FormData) {
@@ -631,6 +642,24 @@ export async function saveShop(f: FormData) {
   const error = await change(rows`update shop_settings set open = ${on(f, "open")}, pickup_note = ${text(f, "pickup_note")}, hold_days = ${num(f, "hold_days")},
     momo_number = ${orNull(f, "momo_number")}, momo_name = ${orNull(f, "momo_name")} returning only_one`, "42501");
   settle("/office/shop", error);
+}
+
+const salesPage = (f: FormData, month: string) => f.get("from") === "money" ? `/office/shop/money${/^\d{4}-\d\d$/.test(month) ? `?month=${month}` : ""}` : "/office/shop";
+
+/** Sales made in person, written down by hand. */
+export async function recordSales(f: FormData) {
+  await requireExecutive();
+  const date = text(f, "entry_date"), back = salesPage(f, date.slice(0, 7)), given = text(f, "collected"), collected = given ? toPesewas(given) : null;
+  const sold = [...f].filter(([k, v]) => k.startsWith("sold-") && Number(v) > 0).map(([k, v]) => ({ option: k.slice(5), quantity: Number(v) }));
+  if ((given && !collected) || (!given && !sold.length) || sold.some((s) => !isId(s.option) || !Number.isInteger(s.quantity))) finish(back, "nosales");
+  settle(back, await attempt(rows`select record_sales(${id(f)}, ${date}, ${text(f, "covers")}, ${orNull(f, "note")}, ${collected}, ${JSON.stringify(sold)}::jsonb)`), "salesin");
+}
+
+export async function voidSales(f: FormData) {
+  await requireExecutive();
+  const back = salesPage(f, text(f, "month"));
+  if (!text(f, "reason")) finish(back, "check");
+  settle(back, await attempt(rows`select void_sales(${id(f)}, ${text(f, "reason")})`), "voided");
 }
 
 export async function addShopCost(f: FormData) {

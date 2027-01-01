@@ -123,6 +123,7 @@ export default async function Member({ searchParams }: { searchParams: Search })
             <Check name="feature_birthday" checked={m.feature_birthday}>Feature my birthday on the home page</Check>
             <Check name="photo_consent" checked={m.photo_consent}>I’m happy to appear in photo albums</Check>
             <Check name="lesson_emails" checked={m.lesson_emails}>Email me about lessons from reading challenges</Check>
+            <Check name="listing_emails" checked={m.listing_emails}>Email me about shop listings</Check>
             <button className="btn">Save my profile</button>
           </form>
         </div>
