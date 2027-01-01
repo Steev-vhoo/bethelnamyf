@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icon";
 import { notFound } from "next/navigation";
 import { saveMember } from "@/app/actions";
 import { Office } from "@/components/office";
@@ -24,7 +25,7 @@ export default async function MemberRecord({ params, searchParams }: { params: P
       <div className="grid">
         <form action={saveMember} className="card">
           <Hidden id={m.id} />
-          <h2>Details</h2>
+          <h2><Icon of="person" />Details</h2>
           <PersonFields p={m} />
           <div className="pair"><Field label="Team"><input name="team" defaultValue={m.team ?? ""} maxLength={60} /></Field><Field label="Joined on"><input name="joined_on" type="date" defaultValue={m.joined_on ?? ""} /></Field></div>
           {canSetStatus && <Field label="Status"><select name="status" defaultValue={m.status}><option value="active">Active</option><option value="away">Away</option><option value="declined">No longer a member</option></select></Field>}
@@ -32,7 +33,7 @@ export default async function MemberRecord({ params, searchParams }: { params: P
           <Check name="photo_consent" checked={m.photo_consent}>Agreed to appear in photo albums</Check>
           <button className="btn">Save</button>
         </form>
-        <div className="card"><h2>Attendance</h2>{came.length ? <ul className="list">{came.map((p) => <li key={p.id}><b>{p.title}</b><span>{longDate(p.held_on)}</span></li>)}</ul> : <Empty>No attendance recorded yet.</Empty>}</div>
+        <div className="card"><h2><Icon of="tick" />Attendance</h2>{came.length ? <ul className="list">{came.map((p) => <li key={p.id}><b>{p.title}</b><span>{longDate(p.held_on)}</span></li>)}</ul> : <Empty>No attendance recorded yet.</Empty>}</div>
       </div>
     </Office>
   );

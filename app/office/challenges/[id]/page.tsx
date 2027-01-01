@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/icon";
 import { notFound } from "next/navigation";
 import { addQuestion, addReadings, publishChallenge, removeChallenge, removeStep, reviewLearning, saveChallenge, saveStep } from "@/app/actions";
 import { Office } from "@/components/office";
@@ -57,7 +58,7 @@ export default async function OneChallenge({ params, searchParams }: { params: P
                 {l.member_id === me.member?.id ? <p className="muted small">This is yours, so another executive has to review it.</p> : (
                   <div className="row start-row">
                     <form action={reviewLearning}><Hidden challenge={id} step={l.step_id} member={l.member_id} seen={l.seen} approve="yes" /><button className="btn btn-small" aria-label={`Approve: ${l.name}, ${titles.get(l.step_id)}`}>Approve</button></form>
-                    <details><summary aria-label={`Send back: ${l.name}, ${titles.get(l.step_id)}`}>Send back</summary>
+                    <details><summary aria-label={`Send back: ${l.name}, ${titles.get(l.step_id)}`}><Icon of="back" />Send back</summary>
                       <form action={reviewLearning} className="form"><Hidden challenge={id} step={l.step_id} member={l.member_id} seen={l.seen} approve="no" />
                         <Field label="What should they add?"><textarea name="note" rows={2} required maxLength={300} /></Field><button className="btn btn-small">Send back</button></form>
                     </details>
@@ -69,7 +70,7 @@ export default async function OneChallenge({ params, searchParams }: { params: P
             {open.toReversed().map((s) => {
               const day = learnings.filter((l) => l.step_id === s.id && l.status !== "waiting");
               return day.length > 0 && (
-                <details key={s.id}><summary>{s.title} ({day.length})</summary>
+                <details key={s.id}><summary><Icon of="down" />{s.title} ({day.length})</summary>
                   <ul className="list">{day.map((l) => <li key={l.member_id}><div className="grow"><b>{l.name}</b> <span className={`badge ${l.status === "again" ? "badge-wait" : ""}`}>{l.status === "again" ? "Sent back" : "Approved"}</span><p className="wrote">{l.body}</p><p className="muted small">{l.note && `“${l.note}” `}{l.reviewer && `Reviewed by ${l.reviewer}, `}{l.reviewed_at && longDate(l.reviewed_at)}</p></div></li>)}</ul>
                 </details>
               );
@@ -79,7 +80,7 @@ export default async function OneChallenge({ params, searchParams }: { params: P
             <h2>Who is taking part</h2>
             <p>{open.length} {open.length === 1 ? "day is" : "days are"} open so far. This counts the days each person has written about.</p>
             {started.length > 0 && <ul className="list">{started.map((p) => <li key={p.id}><span><b>{p.name}</b>{p.team && `, ${p.team}`}</span><span className="badge">{p.n} of {open.length}</span></li>)}</ul>}
-            {notYet.length > 0 && <details><summary>Nothing written yet ({notYet.length})</summary><ul className="list">{notYet.map((p) => <li key={p.id}><span>{p.name}{p.team && `, ${p.team}`}</span></li>)}</ul></details>}
+            {notYet.length > 0 && <details><summary><Icon of="down" />Nothing written yet ({notYet.length})</summary><ul className="list">{notYet.map((p) => <li key={p.id}><span>{p.name}{p.team && `, ${p.team}`}</span></li>)}</ul></details>}
           </div>
         </div>
       )}
@@ -92,7 +93,7 @@ export default async function OneChallenge({ params, searchParams }: { params: P
               <li key={s.id}>
                 <div className="grow"><b>{quiz ? "" : `Day ${s.position}: `}{s.title}</b>
                   <p className="muted small">{quiz && s.correct ? `Answer: ${s.choices[s.correct - 1]}. ` : ""}{n ? `${[n.done && `${n.done} ${n.done === 1 ? "member" : "members"}`, n.teams && `${n.teams} ${n.teams === 1 ? "team" : "teams"}`].filter(Boolean).join(" and ")} ${quiz ? `answered, ${n.correct} right` : "read it"}.` : quiz ? "No answers yet." : ""}</p></div>
-                <details key={JSON.stringify(s)}><summary aria-label={`Change ${s.title}`}>Change</summary>
+                <details key={JSON.stringify(s)}><summary aria-label={`Change ${s.title}`}><Icon of="pencil" />Change</summary>
                   <form action={saveStep} className="form"><Hidden challenge={id} id={s.id} />
                     <Field label={quiz ? "Question" : "Reading"}><input name="title" required maxLength={200} defaultValue={s.title} /></Field>
                     {quiz && <Choices of={s.choices} correct={s.correct ?? undefined} />}
@@ -111,7 +112,7 @@ export default async function OneChallenge({ params, searchParams }: { params: P
               <Field label="Question"><input name="title" required maxLength={200} /></Field><Choices of={["", "", "", ""]} /><button className="btn">Add question</button></form>
           ) : <form action={addReadings} className="card" key={steps.length}><Hidden challenge={id} /><h2>Add readings</h2><Readings /><button className="btn">Add readings</button></form>}
           <form action={saveChallenge} className="card" key={JSON.stringify(c)}><Hidden challenge={id} />
-            <h2>Details</h2>
+            <h2><Icon of="person" />Details</h2>
             <Field label="Title"><input name="title" required maxLength={80} defaultValue={c.title} /></Field>
             <Field label="Who takes part" hint="A team shares one set of answers, worth 20 points each"><select name="mode" defaultValue={c.mode}><option value="either">Individual or team, members choose</option><option value="solo">Individual only</option><option value="team">Team only</option></select></Field>
             <Field label="Short description"><input name="summary" maxLength={300} defaultValue={c.summary ?? ""} /></Field>
@@ -119,7 +120,7 @@ export default async function OneChallenge({ params, searchParams }: { params: P
             <button className="btn">Save</button>
           </form>
           {!c.published && !counts.some((x) => titles.has(x.step_id)) && (
-            <details className="card"><summary>Delete this draft</summary>
+            <details className="card"><summary><Icon of="bin" />Delete this draft</summary>
               <form action={removeChallenge} className="form"><Hidden challenge={id} /><p>This also deletes its {quiz ? "questions" : "readings"}. It can’t be undone.</p><button className="btn btn-small btn-line">Delete {c.title}</button></form></details>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { Icon } from "./icon";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { MONTHS, tileParts } from "@/lib/format";
@@ -69,4 +70,4 @@ export function PersonFields({ p, needBirthday }: { p?: Person | null; needBirth
 export const Hidden = (v: Record<string, string>) => <>{Object.entries(v).map(([k, x]) => <input key={k} type="hidden" name={k} value={x} />)}</>;
 
 export const Empty = ({ children }: { children: ReactNode }) => <p className="muted">{children}</p>;
-export const Back = ({ href, children }: { href: string; children: ReactNode }) => <Link href={href} className="textlink">{children}</Link>;
+export const Back = ({ href, children }: { href: string; children: ReactNode }) => <Link href={href} className="textlink back"><Icon of="next" />{children}</Link>;

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/icon";
 import { redirect } from "next/navigation";
 import { replyToPart, saveMyProfile, setComing, signOut } from "@/app/actions";
 import { VerseCard } from "@/components/daily-verse";
@@ -81,7 +82,7 @@ export default async function Member({ searchParams }: { searchParams: Search })
             </div>
           )}
           <div className="card">
-            <h2>My parts</h2>
+            <h2><Icon of="note" />My parts</h2>
             {mine.length ? (
               <ul className="list">
                 {mine.map((p) => (
@@ -100,37 +101,37 @@ export default async function Member({ searchParams }: { searchParams: Search })
         </div>
         <div className="grid">
           <div className="card" id="dues">
-            <h2>My dues</h2>
+            <h2><Icon of="coins" />My dues</h2>
             {dues?.due_pesewas ? <><h3>{left ? `${cedis(left)} due` : "Paid in full"}</h3><p>You have paid {cedis(dues.paid_pesewas)} of {cedis(dues.due_pesewas)} for {year}. Only you and the finance officers can see this.</p></> : <Empty>Dues for {year} have not been set yet.</Empty>}
-            {payments.length > 0 && <details><summary>See my payments</summary><ul className="list">{payments.map((p) => <li key={p.id}><span>{longDate(p.entry_date)}, for {p.dues_year}</span><b>{cedis(p.amount_pesewas)}</b></li>)}</ul></details>}
+            {payments.length > 0 && <details><summary><Icon of="down" />See my payments</summary><ul className="list">{payments.map((p) => <li key={p.id}><span>{longDate(p.entry_date)}, for {p.dues_year}</span><b>{cedis(p.amount_pesewas)}</b></li>)}</ul></details>}
           </div>
           <div className="card yellow">
-            <h2>WhatsApp group</h2>
+            <h2><Icon of="chat" />WhatsApp group</h2>
             <p>You’re approved, so you can join. Other people in the group will see your phone number.</p>
             {whatsapp ? <p><a className="btn btn-dark" href={whatsapp.url}>Join the group</a></p> : <p>The link will be here soon.</p>}
           </div>
         </div>
         <div className="grid">
           <div className="card blue">
-            <h2>My points</h2>
+            <h2><Icon of="trophy" />My points</h2>
             <p><b>{points.p}</b> this month{m.team && ` for ${m.team}`}. Only you can see your own.</p>
             <p><Link href="/challenges" className="btn">Take a challenge</Link></p>
           </div>
           <div className="card">
-            <h2>My shop</h2>
+            <h2><Icon of="bag" />My shop</h2>
             {orders.length ? <ul className="list">{orders.map((o) => <li key={o.id}><Link href={`/shop/order/${o.id}`} className="textlink">{orderNo(o.number)}, {cedis(o.total_pesewas)}</Link><span className="badge">{{ new: "Being prepared", ready: "Ready to collect", collected: "Collected", cancelled: "Cancelled" }[o.status]}</span></li>)}</ul> : <Empty>Nothing ordered yet.</Empty>}
             <div className="row"><Link href="/member/listings" className="btn">Sell or offer something</Link><Link href="/shop" className="btn btn-line">Visit the shop</Link></div>
           </div>
         </div>
         <div className="card indigo" id="badges">
-          <h2>My badges</h2>
+          <h2><Icon of="trophy" />My badges</h2>
           <p>{done ? `You’ve finished ${done} ${done === 1 ? "quiz" : "quizzes"} and collected ${collected} ${collected === 1 ? "star" : "stars"}. Only you can see this.` : "Play a quiz to win your first badge. Only you can see this."}</p>
           <ul className="medals">{BADGES.map((b) => <Badge key={b.name} name={b.name} earned={won.includes(b.name)} />)}</ul>
         </div>
         <div className="card">
-          <h2>My profile</h2>
+          <h2><Icon of="person" />My profile</h2>
           <p>{m.phone ?? "No phone number"}. Birthday: {birthday(m.birth_day, m.birth_month)}.</p>
-          <div><Sheet name="profile" label="Change my profile" line><h2>My profile</h2><form action={saveMyProfile} className="form">
+          <div><Sheet name="profile" label="Change my profile" line icon="pencil"><h2>My profile</h2><form action={saveMyProfile} className="form">
             <PersonFields p={m} />
             <Check name="feature_birthday" checked={m.feature_birthday}>Feature my birthday on the home page</Check>
             <Check name="photo_consent" checked={m.photo_consent}>I’m happy to appear in photo albums</Check>

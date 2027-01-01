@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Icon } from "@/components/icon";
 import { addProduct, moveOrder, removeProduct, saveProduct, saveShop } from "@/app/actions";
+import { Reach } from "@/components/face";
 import { Office } from "@/components/office";
 import { OfficeListings, PARTS, type Row, type Seller } from "@/components/office-listings";
 import { PhotoInput } from "@/components/photo-input";
@@ -16,6 +18,7 @@ import type { Order, Product } from "@/lib/types";
 
 export const metadata = { title: "Shop" };
 
+const PART_ICON = { item: "bag", business: "page", service: "people" } as const;
 const STATUS = { new: "New", ready: "Ready", collected: "Collected", cancelled: "Cancelled" };
 
 function Sizes({ p, spare }: { p?: Product; spare: number }) {
@@ -59,7 +62,8 @@ function OrderRow({ o }: { o: Order }) {
       <div className="grow">
         <h3>{orderNo(o.number)}, {o.name}</h3>
         <p>{o.items.map((i) => `${i.quantity} × ${i.name}${i.label && `, ${i.label}`}`).join("; ")}</p>
-        <p className="muted small">{longDate(o.created_at)}, <a href={`tel:${o.phone.replace(/[^\d+]/g, "")}`}>{o.phone}</a></p>
+        <p className="muted small">{longDate(o.created_at)}</p>
+        <p className="contact-phone">{o.phone} <Reach phone={o.phone} name={o.name} /></p>
         {open && !o.paid_at && o.momo_ref && <p className="small"><b>Says they paid by mobile money, ID {o.momo_ref}.</b> Check the money has arrived before you press Mark as paid.</p>}
       </div>
       <div className="row">
@@ -71,7 +75,7 @@ function OrderRow({ o }: { o: Order }) {
         <div className="row order-steps">
           {o.status === "new" && <Step o={o} step="ready">Mark as ready</Step>}
           {o.paid_at ? <Step o={o} step="collected">Mark as collected</Step> : <Step o={o} step="paid">Mark as paid</Step>}
-          <details><summary>More</summary><div className="row">
+          <details><summary><Icon of="more" />More</summary><div className="row">
             {o.paid_at && <Step o={o} step="unpaid" plain>Not paid after all</Step>}
             <Step o={o} step="cancelled" plain>Cancel this order</Step>
             {o.paid_at && <p className="small">Give the money back before you cancel a paid order.</p>}
@@ -94,7 +98,7 @@ export default async function OfficeShop({ searchParams }: { searchParams: Searc
       <nav aria-label="Parts of the shop" className="parts">
         {PARTS.map((p) => {
           const n = all.filter((l) => l.kind === p && l.status === "waiting").length;
-          return <Link key={p} href={p === "item" ? "/office/shop" : `/office/shop?part=${p}`} aria-current={p === part ? "page" : undefined}>{KINDS[p].many}{n > 0 && <span>{n} to check</span>}</Link>;
+          return <Link key={p} href={p === "item" ? "/office/shop" : `/office/shop?part=${p}`} aria-current={p === part ? "page" : undefined}><Icon of={PART_ICON[p]} />{KINDS[p].many}{n > 0 && <span>{n} to check</span>}</Link>;
         })}
       </nav>
       {part === "item" && me.can("shop_manager") && <Fellowship superAdmin={me.superAdmin} me={me.userId} voidAll={me.can("shop_finances")} />}
@@ -119,35 +123,35 @@ async function Fellowship({ superAdmin, me, voidAll }: { superAdmin: boolean; me
   return (
     <>
       <div className="card">
-        <h2>Open orders</h2>
+        <h2><Icon of="bag" />Open orders</h2>
         {!shop.open && <p><b>The shop is closed, so nobody can order the fellowship’s products.</b></p>}
         {open.length ? <ul className="list">{open.map((o) => <OrderRow key={o.id} o={o} />)}</ul> : <Empty>No orders waiting.</Empty>}
-        {past.length > 0 && <details><summary>Finished orders, newest first</summary><ul className="list">{past.map((o) => <OrderRow key={o.id} o={o} />)}</ul></details>}
+        {past.length > 0 && <details><summary><Icon of="down" />Finished orders, newest first</summary><ul className="list">{past.map((o) => <OrderRow key={o.id} o={o} />)}</ul></details>}
       </div>
       <div>
         <div className="card">
-          <div className="spread"><h2>Latest sales in person</h2><Sheet name="sales" label="Record sales"><SalesForm products={products} from="shop" /></Sheet></div>
+          <div className="spread"><h2><Icon of="till" />Latest sales in person</h2><Sheet name="sales" label="Record sales"><SalesForm products={products} from="shop" /></Sheet></div>
           <SalesList sales={sales} from="shop" mayVoid={(s) => voidAll || s.recorded_by === me} />
-          {voidAll && <p><Link href="/office/shop/money" className="textlink">Open shop finances</Link></p>}
+          {voidAll && <p><Link href="/office/shop/money" className="btn btn-small btn-line"><Icon of="till" />Open shop finances</Link></p>}
         </div>
       </div>
       <div className="grid">
         <div className="card">
-          <h2>The fellowship’s products</h2>
+          <h2><Icon of="bag" />The fellowship’s products</h2>
           {products.length ? <ul className="list">{products.map((p) => (
             <li key={p.id} className="person">
               {p.picture_id ? <Photo id={p.picture_id} alt="" className="round squared" /> : <span className="round squared noface" aria-hidden="true">{p.name[0]}</span>}
               <div><b>{p.name}</b>{!p.listed && <> <span className="badge">Hidden</span></>}<p className="muted small">{cedis(p.price_pesewas)}. {p.options.map((o) => `${o.label ? `${o.label}: ` : ""}${o.stock || "none"} left`).join(", ")}</p></div>
-              <details key={JSON.stringify(p)}><summary aria-label={`Change ${p.name}`}>Change</summary>
+              <details key={JSON.stringify(p)}><summary aria-label={`Change ${p.name}`}><Icon of="pencil" />Change</summary>
                 <form action={saveProduct} className="form"><Hidden id={p.id} /><ProductFields p={p} position={p.position} /><button className="btn">Save changes</button></form>
                 <form action={removeProduct} className="stack tight start"><Hidden id={p.id} /><p className="muted small">To stop selling it for a while, untick Show it in the shop instead.</p><button className="btn btn-small btn-line" aria-label={`Remove ${p.name}`}>Remove for good</button></form>
               </details>
             </li>
           ))}</ul> : <Empty>Nothing for sale yet.</Empty>}
-          <details><summary>Add a product</summary><form action={addProduct} className="form"><ProductFields position={products.length + 1} /><button className="btn">Add product</button></form></details>
+          <details><summary><Icon of="plus" />Add a product</summary><form action={addProduct} className="form"><ProductFields position={products.length + 1} /><button className="btn">Add product</button></form></details>
         </div>
         <div className="card">
-          <h2>How people buy</h2>
+          <h2><Icon of="info" />How people buy</h2>
           {superAdmin ? (
             <form action={saveShop} className="form">
               <Field label="Where and when to collect"><input name="pickup_note" required maxLength={200} defaultValue={shop.pickup_note} /></Field>

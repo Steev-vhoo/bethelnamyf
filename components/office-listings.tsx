@@ -1,3 +1,4 @@
+import { Icon } from "./icon";
 import { officeSaveListing, removeListing, reviewListing } from "@/app/actions";
 import { longDate } from "@/lib/format";
 import { KINDS } from "@/lib/listings";
@@ -29,9 +30,9 @@ function Line({ l, own }: { l: Row; own: boolean }) {
       <span className={`badge ${l.status === "shown" && !l.paused ? "" : "badge-wait"}`}>{l.status === "back" ? "Sent back" : l.paused ? "Taken off by the member" : l.status === "waiting" ? "Waiting to be checked" : "On the shop page"}</span>
       <div className="row start-row wide">
         {l.status === "waiting" && !own && <form action={reviewListing}><Hidden id={l.id} seen={String(l.version)} kind={l.kind} approve="yes" /><button className="btn btn-small" aria-label={`Approve: ${l.name}`}>Approve</button></form>}
-        {l.status !== "back" && <details><summary aria-label={`Send back: ${l.name}`}>{l.status === "shown" ? "Take off" : "Send back"}</summary>
+        {l.status !== "back" && <details><summary aria-label={`Send back: ${l.name}`}><Icon of="back" />{l.status === "shown" ? "Take off" : "Send back"}</summary>
           <form action={reviewListing} className="form"><Hidden id={l.id} seen={String(l.version)} kind={l.kind} approve="no" /><Field label="What should they change?"><textarea name="note" rows={2} required maxLength={300} /></Field><button className="btn btn-small">Send back</button></form></details>}
-        <details key={l.version}><summary aria-label={`Change ${l.name}`}>Change</summary>
+        <details key={l.version}><summary aria-label={`Change ${l.name}`}><Icon of="pencil" />Change</summary>
           <form action={officeSaveListing} className="form"><Hidden id={l.id} seen={String(l.version)} /><ListingFields l={l} phone={l.phone} agree={own ? undefined : AGREE} /><button className="btn">{own ? "Save and send to be checked" : "Save and show it"}</button></form>
           <form action={removeListing} className="stack tight start"><Hidden id={l.id} from="office" kind={l.kind} /><p className="muted small">Deleting also removes it from the member’s own list.</p><button className="btn btn-small btn-line" aria-label={`Delete for good: ${l.name}`}>Delete for good</button></form>
         </details>
@@ -48,7 +49,7 @@ export function OfficeListings({ kind, all, sellers, mine }: { kind: Listing["ki
     <div className="card">
       <h2>{WORDS[kind].title}</h2>
       {here.length ? <ul className="list">{here.map((l) => <Line key={l.id} l={l} own={l.member_id === mine} />)}</ul> : <Empty>None yet. Members can add theirs in My area, or you can add one for them here.</Empty>}
-      <details key={here.length}><summary>{WORDS[kind].add}</summary>
+      <details key={here.length}><summary><Icon of="plus" />{WORDS[kind].add}</summary>
         <form action={officeSaveListing} className="form">
           <Field label="Whose is it?" hint="They can change it later in My area"><select name="owner" required defaultValue=""><option value="" disabled>Choose a member</option>{sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
           <ListingFields kind={kind} phone="" agree={AGREE} />

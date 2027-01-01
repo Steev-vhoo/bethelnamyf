@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icon";
 import { notFound } from "next/navigation";
 import { addPart, assignPart, markAttendance, publishProgramme, removePart, savePlan, saveProgramme } from "@/app/actions";
 import { Office } from "@/components/office";
@@ -30,9 +31,9 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
   const options = <><option value="">Not chosen yet</option>{people.map((m) => <option key={m.id} value={m.id}>{m.first_name} {m.last_name}</option>)}</>;
   return (
     <Office title={p.title} intro={`${weekday(p.held_on)} ${longDate(p.held_on)}. ${[when(p), p.venue].filter(Boolean).join(", ")}`} current="/office/programmes" search={searchParams}
-      action={<form action={publishProgramme}><Hidden id={id} published={p.published ? "no" : "yes"} /><button className={`btn ${p.published ? "btn-line" : ""}`}>{p.published ? "Hide from the site" : "Publish"}</button></form>}>
+      action={<form action={publishProgramme}><Hidden id={id} published={p.published ? "no" : "yes"} /><button className={`btn ${p.published ? "btn-line" : ""}`}><Icon of={p.published ? "hide" : "eye"} />{p.published ? "Hide from the site" : "Publish"}</button></form>}>
       <div className="card">
-        <h2>Order of programme</h2>
+        <h2><Icon of="note" />Order of programme</h2>
         {parts.length ? (
           <ul className="list">
             {parts.map((x) => (
@@ -46,7 +47,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
             ))}
           </ul>
         ) : <Empty>No parts yet. Add the first one below.</Empty>}
-        <details><summary>Add a part</summary>
+        <details><summary><Icon of="plus" />Add a part</summary>
           <form action={addPart} className="form"><Hidden programme_id={id} />
             <Field label="Part"><input name="title" required maxLength={120} placeholder="Opening prayer" /></Field>
             <div className="pair"><Field label="Time"><input name="starts_at" type="time" /></Field><Field label="Who"><select name="member_id" defaultValue="">{options}</select></Field></div>
@@ -55,7 +56,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
         </details>
       </div>
       <div className="card" id="attendance">
-        <h2>Attendance</h2>
+        <h2><Icon of="tick" />Attendance</h2>
         <p>Tap a name as people arrive. {present.size} of {people.length} are here. {going.size} said they’re coming.</p>
         <div className="people">
           {people.map((m) => (
@@ -66,7 +67,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
         </div>
       </div>
       <div className="card">
-        <div className="spread"><h2>Planning notes</h2>{plan?.to_confirm && <span className="badge badge-wait">To confirm</span>}</div>
+        <div className="spread"><h2><Icon of="pencil" />Planning notes</h2>{plan?.to_confirm && <span className="badge badge-wait">To confirm</span>}</div>
         <p className="muted small">Only executives can see these.</p>
         <form action={savePlan} className="form">
           <Hidden id={id} />
@@ -78,7 +79,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
           <button className="btn">Save notes</button>
         </form>
       </div>
-      <details className="card"><summary>Edit details and picture</summary><form action={saveProgramme} className="form" key={JSON.stringify(p)}><Hidden id={id} /><ProgrammeFields p={p} album={pictures} /><button className="btn">Save details</button></form></details>
+      <details className="card"><summary><Icon of="pencil" />Edit details and picture</summary><form action={saveProgramme} className="form" key={JSON.stringify(p)}><Hidden id={id} /><ProgrammeFields p={p} album={pictures} /><button className="btn">Save details</button></form></details>
     </Office>
   );
 }

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Icon } from "./icon";
 import { MONTHS } from "@/lib/format";
 
 const shift = (month: string, by: number) => {
@@ -17,11 +18,11 @@ export function MonthPick({ month, now, path }: { month: string; now: string; pa
   const to = (m: string) => `${path}?month=${m}`;
   return (
     <div className="months">
-      <Link href={to(shift(month, -1))} aria-label={`Back to ${named(shift(month, -1))}`}>‹</Link>
+      <Link href={to(shift(month, -1))} aria-label={`Back to ${named(shift(month, -1))}`}><Icon of="next" /></Link>
       <select key={month} aria-label="Month" defaultValue={month} onChange={(e) => router.push(to(e.target.value))}>
         {(all.includes(month) ? all : [month, ...all]).map((m) => <option key={m} value={m}>{named(m)}</option>)}
       </select>
-      <Link href={to(shift(month, 1))} aria-label={`On to ${named(shift(month, 1))}`}>›</Link>
+      <Link href={to(shift(month, 1))} aria-label={`On to ${named(shift(month, 1))}`}><Icon of="next" /></Link>
     </div>
   );
 }

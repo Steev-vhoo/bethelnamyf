@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/icon";
 import { redirect } from "next/navigation";
 import { pauseListing, removeListing, saveListing } from "@/app/actions";
 import { ListingFields } from "@/components/listing-fields";
@@ -30,7 +31,7 @@ export default async function MyListings({ searchParams }: { searchParams: Searc
               <li key={l.id}>
                 <div className="grow"><h3>{l.name}</h3><p className="muted small">{KINDS[l.kind].one}{l.price && `, ${l.price}`}</p>{l.status === "back" && <p><b>An executive asks:</b> {l.note}</p>}</div>
                 <span className={`badge ${l.status === "shown" && !l.paused ? "" : "badge-wait"}`}>{l.status === "back" ? "Needs a change" : l.paused ? "Taken off by you" : l.status === "waiting" ? "Waiting to be checked" : "On the shop page"}</span>
-                <details className="wide" key={l.version}><summary aria-label={`Change ${l.name}`}>Change</summary>
+                <details className="wide" key={l.version}><summary aria-label={`Change ${l.name}`}><Icon of="pencil" />Change</summary>
                   <form action={saveListing} className="form"><Hidden id={l.id} /><ListingFields l={l} phone={phone} /><p className="muted small">It comes off the shop page until an executive has checked the change.</p><button className="btn">Save and send</button></form>
                   <div className="row">
                     <form action={pauseListing}><Hidden id={l.id} off={l.paused ? "no" : "yes"} /><button className="btn btn-small btn-line" aria-label={`${l.paused ? "Put back" : "Take off for now"}: ${l.name}`}>{l.paused ? "Put back" : "Take off for now"}</button></form>

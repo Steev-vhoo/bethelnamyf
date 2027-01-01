@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/icon";
 import { addChallenge } from "@/app/actions";
 import { Office } from "@/components/office";
 import { Empty, Field, type Search } from "@/components/ui";
@@ -19,11 +20,11 @@ export default async function OfficeChallenges({ searchParams }: { searchParams:
   const now = list.filter((c) => !done(c)), past = list.filter(done);
   const line = (c: (typeof list)[number]) => (
           <li key={c.id}>
-            <div className="grow"><h3>{c.title}</h3><p className="muted small">{c.kind === "quiz" ? `Quiz, ${c.steps} ${c.steps === 1 ? "question" : "questions"}` : `Reading, ${c.steps} ${c.steps === 1 ? "day" : "days"}`}. Starts {longDate(c.starts_on)}{c.ends_on && `, ends ${longDate(c.ends_on)}`}</p></div>
+            <div className="grow"><h3><Link href={`/office/challenges/${c.id}`} className="cover">{c.title}</Link></h3><p className="muted small">{c.kind === "quiz" ? `Quiz, ${c.steps} ${c.steps === 1 ? "question" : "questions"}` : `Reading, ${c.steps} ${c.steps === 1 ? "day" : "days"}`}. Starts {longDate(c.starts_on)}{c.ends_on && `, ends ${longDate(c.ends_on)}`}</p></div>
             {c.waiting > 0 && <Link href={`/office/challenges/${c.id}#learned`} className="badge badge-wait">{c.waiting} to review</Link>}
             <Way mode={c.mode} />
             <span className={`badge ${c.published ? "" : "badge-wait"}`}>{c.published ? "Published" : "Draft"}</span>
-            <Link href={`/office/challenges/${c.id}`} className="btn btn-small btn-line" aria-label={`Open ${c.title}`}>Open</Link>
+            <Icon of="next" />
           </li>
   );
   return (
@@ -34,10 +35,10 @@ export default async function OfficeChallenges({ searchParams }: { searchParams:
           <Field label="Short description"><input name="summary" maxLength={300} /></Field>
           <div className="pair"><Field label="Starts"><input name="starts_on" type="date" required defaultValue={today()} /></Field><Field label="Ends" hint="Leave empty to keep it open"><input name="ends_on" type="date" /></Field></div>
           <button className="btn">Add as a draft</button>
-        </form></Sheet><Link href="/office/challenges/import" className="btn btn-line">Add a bank</Link></div>}>
+        </form></Sheet><Link href="/office/challenges/import" className="btn btn-line"><Icon of="upload" />Add a bank</Link></div>}>
       <div className="card">
         {now.length ? <ul className="list">{now.map(line)}</ul> : <Empty>No challenges now or coming.</Empty>}
-        {past.length > 0 && <details><summary>Finished ({past.length})</summary><ul className="list">{past.toReversed().map(line)}</ul></details>}
+        {past.length > 0 && <details><summary><Icon of="down" />Finished ({past.length})</summary><ul className="list">{past.toReversed().map(line)}</ul></details>}
       </div>
     </Office>
   );

@@ -33,8 +33,8 @@ export async function Office({ title, intro, action, current, search, children }
       <div className="side">
         <Link href="/" className="brand"><Logos size={40} fold /><span>Bethel NA MYF</span></Link>
         <nav aria-label="Executive area">
-          {nav.map(([href, t]) => <Link key={href} href={href} aria-current={current === href ? "page" : undefined}>{t}</Link>)}
-          <Link href="/member">My area</Link>
+          {nav.map(([href, t, i]) => <Link key={href} href={href} aria-current={current === href ? "page" : undefined}><Icon of={i} />{t}</Link>)}
+          <Link href="/member"><Icon of="person" />My area</Link>
         </nav>
         <Link href="/member" className="side-me" aria-label="My area">{me.member?.first_name[0] ?? <Icon of="person" />}</Link>
       </div>

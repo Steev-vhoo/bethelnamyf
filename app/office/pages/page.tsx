@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/icon";
 import { addOfficer, addPicture, addSociety, listSociety, removeOfficer, removePicture, saveOfficer, saveSociety } from "@/app/actions";
 import { Office } from "@/components/office";
 import { PhotoInput } from "@/components/photo-input";
@@ -26,7 +27,7 @@ export default async function Pages({ searchParams }: { searchParams: Search }) 
       <div className="grid">
         <form action={saveSociety} className="card" key={s.id}>
           <Hidden society_id={s.id} />
-          <h2>About and theme</h2>
+          <h2><Icon of="page" />About and theme</h2>
           <div className="pair"><Field label="Name"><input name="name" required maxLength={80} defaultValue={s.name} /></Field><Field label="Circuit"><input name="circuit" maxLength={80} defaultValue={s.circuit ?? ""} /></Field></div>
           <Field label="About us"><textarea name="about" rows={5} maxLength={1200} defaultValue={s.about ?? ""} /></Field>
           <Field label="When and where you meet"><input name="meets" maxLength={160} defaultValue={s.meets ?? ""} /></Field>
@@ -37,12 +38,12 @@ export default async function Pages({ searchParams }: { searchParams: Search }) 
           <button className="btn">Save</button>
         </form>
         <div className="card">
-          <h2>Executives</h2>
+          <h2><Icon of="people" />Executives</h2>
           {officers.length ? <ul className="list">{officers.map((o) => (
             <li key={o.id} className="person">
               {o.picture_id ? <Photo id={o.picture_id} alt="" className="round" /> : <span className="round noface" aria-hidden="true">{initial(o.name)}</span>}
               <div><b>{o.name}</b><p className="muted small">{o.post}</p></div>
-              <details key={`${o.name}${o.post}${o.position}${o.picture_id}`}><summary aria-label={`Change ${o.name}`}>Change</summary>
+              <details key={`${o.name}${o.post}${o.position}${o.picture_id}`}><summary aria-label={`Change ${o.name}`}><Icon of="pencil" />Change</summary>
                 <form action={saveOfficer} className="form"><Hidden id={o.id} society_id={s.id} />
                   <div className="pair"><Field label="Name"><input name="name" required maxLength={80} defaultValue={o.name} /></Field><Field label="Post"><input name="post" required maxLength={60} defaultValue={o.post} /></Field></div>
                   <Field label="Order" hint="1 shows first"><input name="position" type="number" min={1} max={99} defaultValue={o.position} /></Field>
@@ -54,7 +55,7 @@ export default async function Pages({ searchParams }: { searchParams: Search }) 
               </details>
             </li>
           ))}</ul> : <Empty>None yet. The section shows once you add someone.</Empty>}
-          <details><summary>Add an executive</summary>
+          <details><summary><Icon of="plus" />Add an executive</summary>
             <form action={addOfficer} className="form"><Hidden society_id={s.id} />
               <div className="pair"><Field label="Name"><input name="name" required maxLength={80} /></Field><Field label="Post"><input name="post" required maxLength={60} placeholder="President" /></Field></div>
               <Field label="Order" hint="1 shows first"><input name="position" type="number" min={1} max={99} defaultValue={officers.length + 1} /></Field>
@@ -66,8 +67,8 @@ export default async function Pages({ searchParams }: { searchParams: Search }) 
         </div>
       </div>
       <div className="card">
-        <h2>Photos</h2>
-        <details><summary>Add a photo</summary>
+        <h2><Icon of="eye" />Photos</h2>
+        <details><summary><Icon of="plus" />Add a photo</summary>
           <form action={addPicture} className="form"><Hidden society_id={s.id} />
             <Field label="Photo"><PhotoInput required /></Field>
             <Field label="What does it show?" hint="For example, Members singing at Carols night"><input name="alt" required maxLength={160} /></Field>
@@ -79,7 +80,7 @@ export default async function Pages({ searchParams }: { searchParams: Search }) 
           <figure key={p.id}><Photo id={p.id} alt={p.alt} /><figcaption>{p.alt}</figcaption><form action={removePicture}><Hidden id={p.id} society_id={s.id} /><button className="btn btn-small btn-line" aria-label={`Remove photo: ${p.alt}`}>Remove</button></form></figure>
         ))}</div> : <Empty>No photos yet.</Empty>}
       </div>
-      {me.superAdmin && <details className="card"><summary>Add another society</summary><form action={addSociety} className="form">
+      {me.superAdmin && <details className="card"><summary><Icon of="plus" />Add another society</summary><form action={addSociety} className="form">
         <p>This gives them a public page only. It stays hidden until you press Show on the site.</p>
         <div className="pair"><Field label="Name"><input name="name" required maxLength={80} placeholder="Calvary Society" /></Field><Field label="Circuit"><input name="circuit" maxLength={80} /></Field></div>
         <button className="btn">Add society</button></form></details>}

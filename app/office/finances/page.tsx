@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icon";
 import { addEntry, setDuesRate, voidEntry } from "@/app/actions";
 import { Office } from "@/components/office";
 import { MonthPick } from "@/components/month-pick";
@@ -57,12 +58,12 @@ export default async function Finances({ searchParams }: { searchParams: Search 
           <button className="btn">Add entry</button>
         </form></Sheet><MonthPick month={month} now={today().slice(0, 7)} path="/office/finances" /></div>}>
       <div className="grid money">
-        <p className="card stat indigo"><b>{cedis(opening + money_in - money_out)}</b><span>balance at the end of the month</span></p>
-        <p className="card stat"><b>{cedis(money_in)}</b><span>money in</span></p>
-        <p className="card stat"><b>{cedis(money_out)}</b><span>money out</span></p>
+        <p className="card stat indigo"><Icon of="coins" /><b>{cedis(opening + money_in - money_out)}</b><span>balance at the end of the month</span></p>
+        <p className="card stat"><Icon of="low" /><b>{cedis(money_in)}</b><span>money in</span></p>
+        <p className="card stat"><Icon of="up" /><b>{cedis(money_out)}</b><span>money out</span></p>
       </div>
       <div className="card">
-        <h2>Entries</h2>
+        <h2><Icon of="note" />Entries</h2>
         <div className="tablewrap"><table className="cards money-table">
           <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Recorded by</th><th scope="col" className="num">In</th><th scope="col" className="num">Out</th><th scope="col" className="num">Balance</th><th scope="col">Void</th></tr></thead>
           <tbody>
@@ -75,7 +76,7 @@ export default async function Finances({ searchParams }: { searchParams: Search 
                 <td className="num strike" data-sign="+">{e.kind === "income" && cedis(e.amount_pesewas)}</td>
                 <td className="num strike" data-sign="−">{e.kind === "expense" && cedis(e.amount_pesewas)}</td>
                 <td className="num after">{e.voided_at ? "" : cedis(balances[i])}</td>
-                <td>{!e.voided_at && <details><summary aria-label={`Void ${e.description}`}>Void</summary><form action={voidEntry} className="stack tight"><Hidden id={e.id} month={month} /><input name="reason" required maxLength={200} placeholder="Why?" aria-label="Reason" /><button className="btn btn-small btn-line">Void this entry</button></form></details>}</td>
+                <td>{!e.voided_at && <details><summary aria-label={`Void ${e.description}`}><Icon of="ban" />Void</summary><form action={voidEntry} className="stack tight"><Hidden id={e.id} month={month} /><input name="reason" required maxLength={200} placeholder="Why?" aria-label="Reason" /><button className="btn btn-small btn-line">Void this entry</button></form></details>}</td>
               </tr>
             ))}
           </tbody>
@@ -85,7 +86,7 @@ export default async function Finances({ searchParams }: { searchParams: Search 
         <div className="card">
           <h2>Dues for {y}</h2>
           <form action={setDuesRate} className="row"><Hidden year={String(y)} /><Field label="Yearly dues in cedis"><input name="amount" inputMode="decimal" required defaultValue={due ? due / 100 : ""} /></Field><button className="btn btn-line" style={{ alignSelf: "flex-end" }}>Save</button></form>
-          {people.length ? <details><summary>Who has paid</summary><ul className="list">{people.map((p) => { const x = paidBy.get(p.id) ?? 0; return <li key={p.id}><b>{p.first_name} {p.last_name}</b><span>{cedis(x)} paid{due ? (x >= due ? ", complete" : `, ${cedis(due - x)} left`) : ""}</span></li>; })}</ul></details> : <Empty>No members yet.</Empty>}
+          {people.length ? <details><summary><Icon of="down" />Who has paid</summary><ul className="list">{people.map((p) => { const x = paidBy.get(p.id) ?? 0; return <li key={p.id}><b>{p.first_name} {p.last_name}</b><span>{cedis(x)} paid{due ? (x >= due ? ", complete" : `, ${cedis(due - x)} left`) : ""}</span></li>; })}</ul></details> : <Empty>No members yet.</Empty>}
         </div>
     </Office>
   );

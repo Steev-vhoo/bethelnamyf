@@ -16,7 +16,7 @@ function Panel({ label, icon, title, places, here, big, leave }: { label: string
       <button type="button" className={big ? "tabs-add" : undefined} aria-haspopup="dialog" aria-label={big ? title : undefined} data-here={here && places.some(([h]) => here(h)) ? "" : undefined} onClick={() => box.current?.showModal()}><Icon of={icon} /><span>{label}</span></button>
       <dialog ref={box} className="sheet" aria-label={title} onClick={(e) => { if (e.target === e.currentTarget) shut(); }}>
         <div className="sheet-in">
-          <button type="button" className="sheet-shut" aria-label="Close" onClick={shut}>✕</button>
+          <button type="button" className="sheet-shut" aria-label="Close" onClick={shut}><Icon of="close" /></button>
           <h2>{title}</h2>
           <div className="places">
             {places.map(([href, t, i]) => <Link key={href} href={href} aria-current={here?.(href) ? "page" : undefined} onClick={shut}><Icon of={i} /><span>{t}</span></Link>)}

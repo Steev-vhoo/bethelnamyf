@@ -1,3 +1,4 @@
+import { Icon } from "./icon";
 import { randomUUID } from "node:crypto";
 import { recordSales, voidSales } from "@/app/actions";
 import { cedis, longDate, today, weekday } from "@/lib/format";
@@ -54,7 +55,7 @@ export const SalesList = ({ sales, from, month = "", mayVoid }: { sales: Sale[];
         {s.voided_at && <p className="small">Voided: {s.void_reason}</p>}
       </div>
       <b className="strike">{cedis(s.amount_pesewas)}</b>
-      {!s.voided_at && mayVoid(s) && <details><summary aria-label={`Void the sales for ${longDate(s.entry_date)}`}>Void</summary><form action={voidSales} className="stack tight"><Hidden id={s.id} from={from} month={month} /><input name="reason" required maxLength={200} placeholder="Why?" aria-label="Reason" /><button className="btn btn-small btn-line">Void and put the stock back</button></form></details>}
+      {!s.voided_at && mayVoid(s) && <details><summary aria-label={`Void the sales for ${longDate(s.entry_date)}`}><Icon of="ban" />Void</summary><form action={voidSales} className="stack tight"><Hidden id={s.id} from={from} month={month} /><input name="reason" required maxLength={200} placeholder="Why?" aria-label="Reason" /><button className="btn btn-small btn-line">Void and put the stock back</button></form></details>}
     </li>
   ))}</ul>
 ) : <Empty>None recorded yet.</Empty>;
