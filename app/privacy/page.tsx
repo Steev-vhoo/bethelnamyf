@@ -18,6 +18,8 @@ export default function Privacy() {
         <p>If you’re a member and add something you sell, run or do, anyone can see your name, the number you gave, and your words and picture. You choose what to add, and you can take it off at any time. We email you when an executive has checked it, unless you turn that off in My area.</p>
         <h2>Challenges</h2>
         <p>The points table shows teams, never people. Only you see your own points and quiz answers. If you take a challenge as a team, your teammates see the team’s answers. Executives see how many people answered and how many were right. When you write what you learned from a reading, only you and the executives can read it. We email you when it’s reviewed, unless you turn that off in My area.</p>
+        <h2>Counting visits</h2>
+        <p>We use Vercel Web Analytics to see how many people visit the public pages, which pages they open, which site they came from, and their country and type of device. It uses no cookies and doesn’t tell us who you are. We don’t count My area or the executive area, and we leave order links and email addresses out.</p>
         <h2>Daily scripture</h2>
         <p>API.Bible supplies the NKJV and NIV text. Each time a verse is shown, your browser tells them which one, with a random number for your device and visit. We never send them your name or account.</p>
         <h2>Photos and executives</h2>

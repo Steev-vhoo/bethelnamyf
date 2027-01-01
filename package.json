@@ -14,6 +14,7 @@
     "db:reset": "node --env-file=.env.local scripts/reset-local.mjs"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "@vercel/functions": "^4.0.7",
     "better-auth": "^1.7.31",
     "next": "16.5.3",
