@@ -12,6 +12,7 @@ export function Versions({ reference, all, date, site, first, card }: { referenc
   const [at, setAt] = useState(Math.max(0, all.findIndex((x) => x.short === first)));
   const v = all[at];
   const page = `/verse/${date}`, q = `?v=${v.short}`;
+  const share = <Share key={v.short} icons={card} url={site + page + q} picture={`${page}/square${q}`} story={`${page}/story${q}`} name={`bethel-myf-verse-${date}-${v.short.toLowerCase()}`} text={`“${v.text}” ${reference} (${v.short})`} />;
   return (
     <>
     <figure>
@@ -22,11 +23,9 @@ export function Versions({ reference, all, date, site, first, card }: { referenc
         </div>
       )}
       <blockquote className={v.text.length > 150 ? "verse-long" : undefined}>{v.text}</blockquote>
-      <figcaption><b>{reference} ({v.short})</b> <a href="/scripture">{v.name}®, copyright</a></figcaption>
+      <figcaption>{card ? <a href="/scripture"><b>{reference} ({v.short})</b></a> : <><b>{reference} ({v.short})</b> <a href="/scripture">{v.name}®, copyright</a></>}</figcaption>
     </figure>
-    {card ? (
-      <p className="row"><Link href={`${page}/chapter${q}`} className="btn">Read {chapterOf(reference)}</Link><Link href={page + q} className="btn btn-white">Share or download</Link></p>
-    ) : <Share key={v.short} url={site + page + q} picture={`${page}/square${q}`} story={`${page}/story${q}`} name={`bethel-myf-verse-${date}-${v.short.toLowerCase()}`} text={`“${v.text}” ${reference} (${v.short})`} />}
+    {card ? <div className="row verse-acts"><Link href={`${page}/chapter${q}`} className="btn">Read {chapterOf(reference)}</Link>{share}</div> : share}
     </>
   );
 }

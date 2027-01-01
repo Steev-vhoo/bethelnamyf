@@ -2,7 +2,6 @@ import { licensed } from "@/lib/bible";
 import { longDate } from "@/lib/format";
 import { siteUrl } from "@/lib/site-url";
 import { verseOn } from "@/lib/verse";
-import Link from "next/link";
 import { Art } from "./art";
 import { Share } from "./share";
 import { Versions } from "./versions";
@@ -36,8 +35,8 @@ export async function VerseCard({ date }: { date: string }) {
       <h2>Verse for the day</h2>
       {all.length ? <Versions reference={v.ref} all={all} date={date} site={siteUrl} card /> : (
         <>
-          <figure><blockquote>{v.text}</blockquote><figcaption><b>{v.ref}</b> King James Version</figcaption></figure>
-          <p><Link href={`/verse/${date}`} className="btn btn-white">Share or download</Link></p>
+          <figure><blockquote>{v.text}</blockquote><figcaption><b>{v.ref} (KJV)</b></figcaption></figure>
+          <div className="row verse-acts"><Share icons url={`${siteUrl}/verse/${date}`} picture={`/verse/${date}/square`} story={`/verse/${date}/story`} name={`bethel-myf-verse-${date}`} text={`“${v.text}” ${v.ref} (KJV)`} /></div>
         </>
       )}
     </div>

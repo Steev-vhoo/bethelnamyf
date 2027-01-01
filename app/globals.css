@@ -551,7 +551,7 @@ input[type=radio] { width: 22px; min-height: 22px; height: 22px; flex: none; pad
 .verse-card blockquote { margin: 0; font: 800 clamp(20px, 2.2vw, 28px)/1.3 var(--display), sans-serif; letter-spacing: -.01em; }
 .verse-card figcaption { margin-top: 12px; }
 .verse-card figcaption b { margin-right: 8px; color: var(--yellow); }
-.verse-card figcaption a { color: inherit; }
+.verse-card figcaption a { color: inherit; text-decoration: none; }
 
 /* A whole Bible chapter */
 .chapter { max-width: 680px; font-size: 19px; line-height: 1.75; }
@@ -964,3 +964,8 @@ input::-webkit-date-and-time-value { text-align: left; margin: 0; }
 }
 .back { min-height: 44px; gap: 6px; text-decoration: none; }
 .back .icon { rotate: 180deg; width: 18px; height: 18px; }
+.verse-acts { align-items: center; gap: 12px; }
+.verse-icon { display: grid; place-items: center; flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: var(--white); color: var(--indigo); cursor: pointer; }
+@media (hover: hover) { .verse-icon:hover { background: var(--yellow); } }
+.verse-icon .icon { width: 22px; height: 22px; }
+.verse-note:empty { display: none; }

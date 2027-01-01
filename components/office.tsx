@@ -7,7 +7,7 @@ import { Logos, Notice, type Search } from "./ui";
 
 type Me = Awaited<ReturnType<typeof requireExecutive>>;
 
-/** What this person can add, for the plus button and the Overview. */
+/** What this person can add, for the plus button. */
 export const quickFor = (me: Me): Place[] => [
   ["/office/programmes?add=programme", "Add a programme", "calendar"],
   ["/office/members?add=member", "Add a member", "person"],
@@ -16,8 +16,9 @@ export const quickFor = (me: Me): Place[] => [
   ...(me.can("fellowship_finances") ? [["/office/finances?add=money", "Record money", "coins"] as Place] : []),
 ];
 
+/** The same on the Overview of a computer, which has no plus button. */
 export const QuickActions = ({ me }: { me: Me }) => (
-  <nav className="quick" aria-label="Quick actions">{quickFor(me).map(([href, t, i]) => <Link key={href} href={href}><Icon of={i} /><span>{t}</span></Link>)}</nav>
+  <nav className="quick wide-only" aria-label="Quick actions">{quickFor(me).map(([href, t, i]) => <Link key={href} href={href}><Icon of={i} /><span>{t}</span></Link>)}</nav>
 );
 
 export async function Office({ title, intro, action, current, search, children }: { title: string; intro?: ReactNode; action?: ReactNode; current: string; search?: Search; children: ReactNode }) {

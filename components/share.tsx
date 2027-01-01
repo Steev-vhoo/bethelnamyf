@@ -1,12 +1,13 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore } from "react";
+import { Icon } from "./icon";
 
 const never = () => () => {};
 const canShare = () => typeof navigator !== "undefined" && "share" in navigator;
 
 /** Buttons to pass the verse on. Phones open their own share list, with the picture attached. */
-export function Share({ url, picture, story, name, text }: { url: string; picture: string; story: string; name: string; text: string }) {
+export function Share({ url, picture, story, name, text, icons }: { url: string; picture: string; story: string; name: string; text: string; icons?: boolean }) {
   const phone = useSyncExternalStore(never, canShare, () => false);
   const [note, setNote] = useState("");
   const file = useRef<Promise<File> | null>(null);
@@ -28,10 +29,20 @@ export function Share({ url, picture, story, name, text }: { url: string; pictur
     try { await navigator.clipboard.writeText(`${text}\n${url}`); setNote("Copied."); } catch { setNote("Your browser didn’t allow copying."); }
   };
   const q = encodeURIComponent;
+  const early = () => { ready().catch(() => { file.current = null; }); };
+  // On a card: two icons. A computer without its own share list goes to the page that has every way to share.
+  if (icons) return (
+    <>
+      {phone ? <button type="button" className="verse-icon" aria-label="Share the verse" title="Share" onPointerDown={early} onClick={share}><Icon of="share" /></button>
+        : <a href={url} className="verse-icon" aria-label="Share the verse" title="Share"><Icon of="share" /></a>}
+      <a href={picture} download={`${name}.png`} className="verse-icon" aria-label="Download the verse as a picture" title="Download"><Icon of="download" /></a>
+      <span role="status" className="small verse-note">{note}</span>
+    </>
+  );
   return (
     <div className="share">
       <div className="row">
-        {phone && <button type="button" className="btn" onPointerDown={() => { ready().catch(() => { file.current = null; }); }} onClick={share}>Share</button>}
+        {phone && <button type="button" className="btn" onPointerDown={early} onClick={share}>Share</button>}
         <a className={phone ? "btn btn-white" : "btn"} href={picture} download={`${name}.png`}>Download picture</a>
         <a className="btn btn-white" href={story} download={`${name}-status.png`}>Download for status</a>
       </div>
